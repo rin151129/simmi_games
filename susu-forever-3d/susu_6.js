@@ -258,7 +258,7 @@ function bindInput() {
     else if (e.code === 'KeyQ') usePotion();
     else if (e.code === 'KeyC') toggleCharPanel();
     else if (e.code === 'KeyM') toggleMap();
-    else if (e.code === 'Escape') { toggleCharPanel(false); toggleMap(false); $('helpPanel').classList.add('hidden'); }
+    else if (e.code === 'Escape') { toggleCharPanel(false); toggleMap(false); $('helpPanel').classList.add('hidden'); syncPanelState(); }
     else if (e.code === 'Space') { e.preventDefault(); if (!player.jumpY) { player.jumpY = 0.001; player.jumpVy = 6.4; } }
   });
   window.addEventListener('keyup', (e) => {
@@ -306,8 +306,9 @@ function bindInput() {
     $('helpPanel').classList.toggle('hidden');
     $('charPanel').classList.add('hidden');
     $('mapPanel').classList.add('hidden');
+    syncPanelState();
   });
-  $('helpClose').addEventListener('click', () => $('helpPanel').classList.add('hidden'));
+  $('helpClose').addEventListener('click', () => { $('helpPanel').classList.add('hidden'); syncPanelState(); });
   $('btnRelease').addEventListener('click', revivePlayer);
   $('btnContinue').addEventListener('click', () => $('victory').classList.add('hidden'));
 

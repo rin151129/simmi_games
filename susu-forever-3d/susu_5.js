@@ -464,17 +464,23 @@ function hideTooltip() {
 }
 
 /* ---------- 패널 토글 ---------- */
+function syncPanelState() {
+  const open = !$('charPanel').classList.contains('hidden') || !$('mapPanel').classList.contains('hidden') || !$('helpPanel').classList.contains('hidden');
+  document.body.classList.toggle('panel-open', open);
+}
 function toggleCharPanel(force) {
   const p = $('charPanel');
   const show = force !== undefined ? force : p.classList.contains('hidden');
   p.classList.toggle('hidden', !show);
   if (show) { renderCharPanel(); $('helpPanel').classList.add('hidden'); $('mapPanel').classList.add('hidden'); }
+  syncPanelState();
 }
 function toggleMap(force) {
   const p = $('mapPanel');
   const show = force !== undefined ? force : p.classList.contains('hidden');
   p.classList.toggle('hidden', !show);
   if (show) { drawBigMap(); $('charPanel').classList.add('hidden'); $('helpPanel').classList.add('hidden'); }
+  syncPanelState();
 }
 
 /* ---------- 월드 맵 그리기 ---------- */

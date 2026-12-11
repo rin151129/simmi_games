@@ -2591,17 +2591,23 @@ function hideTooltip() {
 }
 
 /* ---------- 패널 토글 ---------- */
+function syncPanelState() {
+  const open = !$('charPanel').classList.contains('hidden') || !$('mapPanel').classList.contains('hidden') || !$('helpPanel').classList.contains('hidden');
+  document.body.classList.toggle('panel-open', open);
+}
 function toggleCharPanel(force) {
   const p = $('charPanel');
   const show = force !== undefined ? force : p.classList.contains('hidden');
   p.classList.toggle('hidden', !show);
   if (show) { renderCharPanel(); $('helpPanel').classList.add('hidden'); $('mapPanel').classList.add('hidden'); }
+  syncPanelState();
 }
 function toggleMap(force) {
   const p = $('mapPanel');
   const show = force !== undefined ? force : p.classList.contains('hidden');
   p.classList.toggle('hidden', !show);
   if (show) { drawBigMap(); $('charPanel').classList.add('hidden'); $('helpPanel').classList.add('hidden'); }
+  syncPanelState();
 }
 
 /* ---------- 월드 맵 그리기 ---------- */
@@ -3093,7 +3099,7 @@ function bindInput() {
     else if (e.code === 'KeyQ') usePotion();
     else if (e.code === 'KeyC') toggleCharPanel();
     else if (e.code === 'KeyM') toggleMap();
-    else if (e.code === 'Escape') { toggleCharPanel(false); toggleMap(false); $('helpPanel').classList.add('hidden'); }
+    else if (e.code === 'Escape') { toggleCharPanel(false); toggleMap(false); $('helpPanel').classList.add('hidden'); syncPanelState(); }
     else if (e.code === 'Space') { e.preventDefault(); if (!player.jumpY) { player.jumpY = 0.001; player.jumpVy = 6.4; } }
   });
   window.addEventListener('keyup', (e) => {
@@ -3141,8 +3147,9 @@ function bindInput() {
     $('helpPanel').classList.toggle('hidden');
     $('charPanel').classList.add('hidden');
     $('mapPanel').classList.add('hidden');
+    syncPanelState();
   });
-  $('helpClose').addEventListener('click', () => $('helpPanel').classList.add('hidden'));
+  $('helpClose').addEventListener('click', () => { $('helpPanel').classList.add('hidden'); syncPanelState(); });
   $('btnRelease').addEventListener('click', revivePlayer);
   $('btnContinue').addEventListener('click', () => $('victory').classList.add('hidden'));
 
