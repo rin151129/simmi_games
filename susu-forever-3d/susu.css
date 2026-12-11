@@ -29,7 +29,7 @@ body.playing #hud,body.playing #dmgLayer,body.playing #plateLayer{opacity:1}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:20;font-size:var(--ui);
   text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.7)}
 #hud button{pointer-events:auto}
-#dmgLayer,#plateLayer{position:fixed;inset:0;pointer-events:none;z-index:21;overflow:hidden}
+#dmgLayer,#plateLayer{position:fixed;inset:0;pointer-events:none;z-index:14;overflow:hidden}
 
 /* --- unit frames --- */
 #unitFrames{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:8px}
@@ -221,6 +221,7 @@ body.playing #hud,body.playing #dmgLayer,body.playing #plateLayer{opacity:1}
   80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-58%) scale(1)}}
 
 /* --- panels --- */
+/* panel above nameplates */
 .panel{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:326px;max-height:76vh;overflow:auto;
   background:linear-gradient(180deg,rgba(28,22,15,.98),rgba(10,8,6,.99));border:1px solid #5a4522;border-radius:5px;
   box-shadow:0 18px 50px rgba(0,0,0,.85),inset 0 0 0 1px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,225,160,.12);

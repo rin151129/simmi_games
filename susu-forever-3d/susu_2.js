@@ -325,13 +325,13 @@ function buildPath() {
   scene.add(pathMesh);
 
   /* 길 위 판석 */
-  const slabGeo = new T.BoxGeometry(1.1, 0.1, 0.85);
-  paintGeo(slabGeo, 0x9a9184, 0.12);
+  const slabGeo = new T.BoxGeometry(0.92, 0.08, 0.72);
+  paintGeo(slabGeo, 0x7f7260, 0.16);
   const slabMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const slabM = [];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 300; i++) {
     const p = PATH_SAMPLES[Math.floor(wr(0, PATH_LEN - 1))];
-    const ox = wr(-2.4, 2.4), oz = wr(-1.2, 1.2);
+    const ox = wr(-2.6, 2.6), oz = wr(-1.4, 1.4);
     const x = p.x + ox, z = p.z + oz;
     const m = new T.Matrix4();
     m.compose(new T.Vector3(x, terrainHeight(x, z) + 0.06, z), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)), new T.Vector3(wr(0.6, 1.3), 1, wr(0.6, 1.2)));

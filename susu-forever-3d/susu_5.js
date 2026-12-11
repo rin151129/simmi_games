@@ -549,6 +549,16 @@ function buildMapCanvas() {
   g.fillStyle = '#e0c080';
   g.beginPath(); g.arc(px(CFG.spawn.x), py(CFG.spawn.z), 6, 0, TAU); g.fill();
 
+  /* 지역 이름 */
+  g.textAlign = 'center';
+  g.fillStyle = 'rgba(255,240,205,.85)';
+  g.font = 'bold 26px Georgia, serif';
+  g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 8;
+  g.fillText('구릉지 초원', px(-70), py(60));
+  g.fillText('저주받은 폐허', px(-40), py(-80));
+  g.fillText('화산 요새', px(2), py(-155));
+  g.shadowBlur = 0;
+
   /* 테두리 */
   g.strokeStyle = 'rgba(20,14,8,.8)'; g.lineWidth = 10; g.strokeRect(0, 0, MAP_SIZE, MAP_SIZE);
   mapCanvas = c;
