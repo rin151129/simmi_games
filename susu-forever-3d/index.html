@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="수수 포에버 3D — 언덕과 폐허, 화산 요새를 누비는 3인칭 판타지 MMORPG 웹게임">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>수수 포에버 3D · 아제로스의 언덕</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="susu.css">
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+</div>
+
+<div id="dmgLayer"></div>
+<div id="plateLayer"></div>
+
+<div id="hud">
+  <div id="unitFrames">
+    <div id="playerFrame" class="unitframe">
+      <div class="portrait" id="playerPortrait">
+        <img id="playerPortraitImg" src="sprites/warrior_front_face.png" alt="">
+        <span class="lvl" id="playerLevel">1</span>
+        <span class="portrait-ring"></span>
+      </div>
+      <div class="uf-body">
+        <div class="uf-name-row"><span id="playerName">수수</span><span class="uf-class" id="playerClass">전사</span></div>
+        <div class="bar hp"><div class="bar-fill" id="playerHpFill"></div><span class="bar-txt" id="playerHpTxt">100 / 100</span></div>
+        <div class="bar mp"><div class="bar-fill" id="playerMpFill"></div><span class="bar-txt" id="playerMpTxt">100 / 100</span></div>
+      </div>
+    </div>
+
+    <div id="targetFrame" class="unitframe target hidden">
+      <div class="portrait small" id="targetPortrait">
+        <img id="targetPortraitImg" src="sprites/wolf_face.png" alt="">
+        <span class="portrait-ring"></span>
+      </div>
+      <div class="uf-body">
+        <div class="uf-name-row"><span id="targetName">늑대</span><span class="uf-class" id="targetLevel">1</span></div>
+        <div class="bar hp mob"><div class="bar-fill" id="targetHpFill"></div><span class="bar-txt" id="targetHpTxt">100%</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="rightPanel">
+    <div id="buffRow"></div>
+    <div id="minimapWrap">
+      <div class="mm-bezel">
+        <canvas id="minimap" width="360" height="360"></canvas>
+        <div class="mm-compass"><span class="c n">N</span><span class="c e">E</span><span class="c s">S</span><span class="c w">W</span></div>
+        <div class="mm-glow"></div>
+      </div>
+      <div class="mm-info"><span class="mm-zone" id="mmZone">구릉지 초원</span><span class="mm-coords" id="mmCoords">32.6, 50.0</span></div>
+      <div class="mm-buttons">
+        <button class="mm-btn" id="btnMap" title="지도 (M)">지도</button>
+        <button class="mm-btn" id="btnBag2" title="장비 (C)">장비</button>
+      </div>
+    </div>
+
+    <div id="questTracker">
+      <div class="qt-head">모든 목표</div>
+      <div class="qt-sub">퀘스트</div>
+      <div id="questList"></div>
+    </div>
+  </div>
+
+  <div id="bottomUI">
+    <div id="toasts"></div>
+    <div id="actionBarWrap">
+      <div class="bar-rivet left"></div>
+      <div class="bar-rivet right"></div>
+      <div id="actionBar"></div>
+      <div class="bar-rivet left2"></div>
+      <div class="bar-rivet right2"></div>
+    </div>
+    <div id="xpBar"><div id="xpFill"></div><span id="xpTxt">0%</span></div>
+  </div>
+
+  <div id="joystick" class="hidden">
+    <div id="joyBase"><div id="joyKnob"></div><div class="joy-ring"></div></div>
+  </div>
+  <div id="touchHint">화면을 끌어 시점 회전</div>
+
+  <div id="levelBanner" class="hidden"><div class="lb-inner"><span class="lb-small">LEVEL UP</span><span class="lb-big" id="lbLevel">2</span></div></div>
+  <div id="zoneBanner" class="hidden"><span class="zb-line"></span><span id="zbTitle">구릉지 초원</span><span id="zbSub">Golden Hills</span><span class="zb-line"></span></div>
+
+  <!-- 캐릭터 · 8부위 장비 창 -->
+  <div id="charPanel" class="panel hidden">
+    <div class="panel-title"><span>캐릭터 · 장비</span><button class="panel-x" id="charClose">✕</button></div>
+    <div class="char-top">
+      <div class="equip-col">
+        <div class="eq-slot" data-slot="head"><span class="eq-lbl">머리</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="shoulder"><span class="eq-lbl">어깨</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="chest"><span class="eq-lbl">몸통</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="pants"><span class="eq-lbl">바지</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="legs"><span class="eq-lbl">다리</span><span class="eq-name">비어 있음</span></div>
+      </div>
+      <div class="char-mid">
+        <div class="char-figure">
+          <div class="fig-aura" id="figAura"></div>
+          <img id="charFigureImg" src="sprites/warrior_front.png" alt="캐릭터">
+        </div>
+        <div class="char-stats" id="charStats"></div>
+      </div>
+      <div class="equip-col">
+        <div class="eq-slot" data-slot="weapon"><span class="eq-lbl">무기</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="neck"><span class="eq-lbl">목걸이</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-slot" data-slot="ring"><span class="eq-lbl">반지</span><span class="eq-name">비어 있음</span></div>
+        <div class="eq-total" id="eqTotal"></div>
+      </div>
+    </div>
+    <div class="bag-title"><span>가방</span><span id="bagCount">0 / 24</span></div>
+    <div id="bagGrid" class="bag-grid"></div>
+    <div class="bag-foot">장비를 눌러 장착 · 장착 부위를 다시 누르면 해제 · 자동 저장</div>
+  </div>
+
+  <div id="itemTooltip" class="tooltip hidden"></div>
+
+  <div id="deathOverlay" class="hidden">
+    <div class="death-inner">
+      <div class="death-title">쓰러졌습니다</div>
+      <p>영혼이 시신에서 떠올랐습니다…</p>
+      <button id="btnRelease">부활하기</button>
+    </div>
+  </div>
+
+  <div id="helpPanel" class="panel hidden">
+    <div class="panel-title"><span>조작 안내</span><button class="panel-x" id="helpClose">✕</button></div>
+    <div class="help-body">
+      <p><b>이동</b> W A S D / 방향키 · <b>달리기</b> Shift</p>
+      <p><b>시점</b> 마우스 좌·우 드래그, 휠로 줌</p>
+      <p><b>대상</b> 몬스터 클릭 또는 <b>Tab</b></p>
+      <p><b>기본 공격</b> F · <b>기술</b> 1 · 2 · 3</p>
+      <p><b>물약</b> Q · <b>장비</b> C · <b>지도</b> M</p>
+      <p><b>모바일</b> 좌측 조이스틱 이동, 화면 드래그 시점, 하단 버튼 기술</p>
+      <p class="dim">퀘스트는 지역에 들어가면 자동 수락됩니다. 장비 8부위(머리·어깨·몸통·바지·다리·무기·목걸이·반지)는 자동 저장됩니다.</p>
+    </div>
+  </div>
+
+  <div id="mapPanel" class="panel hidden">
+    <div class="panel-title"><span>세계 지도</span><button class="panel-x" id="mapClose">✕</button></div>
+    <canvas id="bigMap" width="600" height="600"></canvas>
+    <div class="bag-foot">구릉지 초원 → 저주받은 폐허 → 화산 요새</div>
+  </div>
+
+  <div id="victory" class="hidden">
+    <div class="vic-inner">
+      <div class="vic-crown">✦</div>
+      <div class="vic-title">화산 요새 정복</div>
+      <p id="vicText">불꽃 군주를 쓰러뜨렸습니다. 이제 이 언덕은 당신의 이름을 기억합니다.</p>
+      <button id="btnContinue">계속 모험하기</button>
+    </div>
+  </div>
+
+  <div id="hudTopRight">
+    <button class="icon-btn" id="btnHelp" title="조작 안내">?</button>
+  </div>
+</div>
+
+<div id="startScreen">
+  <div class="start-bg"></div>
+  <div class="start-inner">
+    <div class="brand">
+      <div class="brand-kicker">SUSU FOREVER · 3D MMORPG</div>
+      <h1>수수 포에버 <span>3D</span></h1>
+      <div class="brand-sub">구릉지 초원에서 저주받은 폐허를 지나, 화산 요새의 군주까지.</div>
+    </div>
+
+    <div class="class-cards">
+      <button class="ccard" data-cls="warrior">
+        <img class="cportrait" src="sprites/warrior_front.png" alt="">
+        <div class="cname">전사</div>
+        <div class="cdesc">대검과 방패 · 강인한 근접전</div>
+        <div class="cstat"><i>공격</i><b class="pips">■■■■□</b></div>
+        <div class="cstat"><i>생존</i><b class="pips">■■■■■</b></div>
+      </button>
+      <button class="ccard" data-cls="mage">
+        <img class="cportrait" src="sprites/mage_front.png" alt="">
+        <div class="cname">마법사</div>
+        <div class="cdesc">수정 지팡이 · 광역 화염과 냉기</div>
+        <div class="cstat"><i>공격</i><b class="pips">■■■■■</b></div>
+        <div class="cstat"><i>생존</i><b class="pips">■■□□□</b></div>
+      </button>
+      <button class="ccard" data-cls="hunter">
+        <img class="cportrait" src="sprites/hunter_front.png" alt="">
+        <div class="cname">사냥꾼</div>
+        <div class="cdesc">장궁과 덫 · 빠른 연사</div>
+        <div class="cstat"><i>공격</i><b class="pips">■■■■□</b></div>
+        <div class="cstat"><i>생존</i><b class="pips">■■■□□</b></div>
+      </button>
+    </div>
+
+    <div class="start-row">
+      <label class="name-field"><span>모험가 이름</span><input id="nameInput" maxlength="10" value="수수" autocomplete="off"></label>
+      <button id="btnStart" class="btn-start">모험 시작</button>
+      <button id="btnResume" class="btn-resume hidden">이어하기</button>
+    </div>
+    <div class="start-foot">Three.js · WebGL · 데이터는 이 기기에만 저장됩니다 (localStorage)</div>
+  </div>
+</div>
+
+<div id="loadingScreen"><div class="load-emblem">✦</div><div class="load-txt">세계를 만드는 중…</div></div>
+
+<script src="three.min.js"></script>
+<script src="susu.js"></script>
+</body>
+</html>
