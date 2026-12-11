@@ -202,7 +202,7 @@ const MOB_TYPES = {
 const ZONES = [
   { id: 0, name: '구릉지 초원', en: 'Golden Hills', fog: 0xbfd7e8, fogNear: 55, fogFar: 265, skyTop: 0x2f6bb0, skyHor: 0xd6e6f2, hemi: 0.65, sun: 2.5, ambient: 0x8fb3c8, quests: ['q_wolves', 'q_chest'] },
   { id: 1, name: '저주받은 폐허', en: 'Cursed Ruins', fog: 0x6a6078, fogNear: 30, fogFar: 170, skyTop: 0x2c2444, skyHor: 0x8a7c9c, hemi: 0.7, sun: 1.9, ambient: 0x8a7ca0, amb: 0.4, exp: 1.05, quests: ['q_skel', 'q_crystal'] },
-  { id: 2, name: '화산 요새', en: 'Ember Citadel', fog: 0x8a3a24, fogNear: 24, fogFar: 175, skyTop: 0x2a1116, skyHor: 0xc2602e, hemi: 1.18, sun: 2.4, ambient: 0xd08a60, amb: 0.9, exp: 1.28, quests: ['q_elem', 'q_boss'] }
+  { id: 2, name: '화산 요새', en: 'Ember Citadel', fog: 0x7d3220, fogNear: 32, fogFar: 185, skyTop: 0x2a1116, skyHor: 0xc2602e, hemi: 1.18, sun: 2.4, ambient: 0xd08a60, amb: 0.9, exp: 1.28, quests: ['q_elem', 'q_boss'] }
 ];
 
 const QUESTS = [

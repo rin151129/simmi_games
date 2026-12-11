@@ -549,6 +549,7 @@ function buildForest() {
   const deadGeo = mergeGeos(deadGeos);
   const deadMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   const deadPos = scatterPositions(52, 1, 5);
+  deadPos.forEach(p => TREES.push([p[0], p[1], 1.0]));
   const imDead = new T.InstancedMesh(deadGeo, deadMat, deadPos.length);
   deadPos.forEach((p, i) => {
     const s = wr(0.75, 1.3);
@@ -688,6 +689,20 @@ function buildFortress() {
   const mesh = new T.Mesh(mergeGeos(geos), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.06 }));
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
+
+  /* 아레나 바닥 석재 */
+  const floor = new T.Mesh(new T.CircleGeometry(17.5, 40), new T.MeshStandardMaterial({ color: 0x4a3a36, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(fx, terrainHeight(fx, fz - 8) + 0.06, fz - 8);
+  floor.receiveShadow = true;
+  scene.add(floor);
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * TAU;
+    const ring = new T.Mesh(new T.BoxGeometry(2.6, 0.12, 0.9), new T.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.9 }));
+    ring.position.set(fx + Math.cos(a) * 12.5, terrainHeight(fx + Math.cos(a) * 12.5, fz - 8 + Math.sin(a) * 12.5) + 0.09, fz - 8 + Math.sin(a) * 12.5);
+    ring.rotation.y = -a;
+    scene.add(ring);
+  }
 
   /* 깃발 */
   const flagGeo = new T.PlaneGeometry(2.2, 4.2, 6, 8);

@@ -202,7 +202,7 @@ const MOB_TYPES = {
 const ZONES = [
   { id: 0, name: '구릉지 초원', en: 'Golden Hills', fog: 0xbfd7e8, fogNear: 55, fogFar: 265, skyTop: 0x2f6bb0, skyHor: 0xd6e6f2, hemi: 0.65, sun: 2.5, ambient: 0x8fb3c8, quests: ['q_wolves', 'q_chest'] },
   { id: 1, name: '저주받은 폐허', en: 'Cursed Ruins', fog: 0x6a6078, fogNear: 30, fogFar: 170, skyTop: 0x2c2444, skyHor: 0x8a7c9c, hemi: 0.7, sun: 1.9, ambient: 0x8a7ca0, amb: 0.4, exp: 1.05, quests: ['q_skel', 'q_crystal'] },
-  { id: 2, name: '화산 요새', en: 'Ember Citadel', fog: 0x8a3a24, fogNear: 24, fogFar: 175, skyTop: 0x2a1116, skyHor: 0xc2602e, hemi: 1.18, sun: 2.4, ambient: 0xd08a60, amb: 0.9, exp: 1.28, quests: ['q_elem', 'q_boss'] }
+  { id: 2, name: '화산 요새', en: 'Ember Citadel', fog: 0x7d3220, fogNear: 32, fogFar: 185, skyTop: 0x2a1116, skyHor: 0xc2602e, hemi: 1.18, sun: 2.4, ambient: 0xd08a60, amb: 0.9, exp: 1.28, quests: ['q_elem', 'q_boss'] }
 ];
 
 const QUESTS = [
@@ -822,6 +822,7 @@ function buildForest() {
   const deadGeo = mergeGeos(deadGeos);
   const deadMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   const deadPos = scatterPositions(52, 1, 5);
+  deadPos.forEach(p => TREES.push([p[0], p[1], 1.0]));
   const imDead = new T.InstancedMesh(deadGeo, deadMat, deadPos.length);
   deadPos.forEach((p, i) => {
     const s = wr(0.75, 1.3);
@@ -961,6 +962,20 @@ function buildFortress() {
   const mesh = new T.Mesh(mergeGeos(geos), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.06 }));
   mesh.castShadow = true; mesh.receiveShadow = true;
   scene.add(mesh);
+
+  /* 아레나 바닥 석재 */
+  const floor = new T.Mesh(new T.CircleGeometry(17.5, 40), new T.MeshStandardMaterial({ color: 0x4a3a36, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(fx, terrainHeight(fx, fz - 8) + 0.06, fz - 8);
+  floor.receiveShadow = true;
+  scene.add(floor);
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * TAU;
+    const ring = new T.Mesh(new T.BoxGeometry(2.6, 0.12, 0.9), new T.MeshStandardMaterial({ color: 0x2f2420, roughness: 0.9 }));
+    ring.position.set(fx + Math.cos(a) * 12.5, terrainHeight(fx + Math.cos(a) * 12.5, fz - 8 + Math.sin(a) * 12.5) + 0.09, fz - 8 + Math.sin(a) * 12.5);
+    ring.rotation.y = -a;
+    scene.add(ring);
+  }
 
   /* 깃발 */
   const flagGeo = new T.PlaneGeometry(2.2, 4.2, 6, 8);
