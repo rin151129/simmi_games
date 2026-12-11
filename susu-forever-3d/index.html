@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>수수 포에버 3D · 아제로스의 언덕</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="susu.css?v=20261211">
+<link rel="stylesheet" href="susu.css?v=20261211b">
 </head>
 <body>
 
@@ -88,6 +88,15 @@
   <div id="joystick" class="hidden">
     <div id="joyBase"><div id="joyKnob"></div><div class="joy-ring"></div></div>
   </div>
+
+  <!-- 큰 공격 버튼 (터치 기기 전용) -->
+  <div id="atkPad" class="hidden">
+    <button id="btnAttack" aria-label="공격">
+      <span class="ab-ico">⚔️</span>
+      <span class="ab-lbl">공격</span>
+      <span class="ab-cd"></span>
+    </button>
+  </div>
   <div id="touchHint">화면을 끌어 시점 회전</div>
 
   <div id="levelBanner" class="hidden"><div class="lb-inner"><span class="lb-small">LEVEL UP</span><span class="lb-big" id="lbLevel">2</span></div></div>
@@ -162,6 +171,7 @@
   </div>
 
   <div id="hudTopRight">
+    <button class="icon-btn" id="btnFullscreen" title="전체화면 전환 (가로 모드 권장)">⛶</button>
     <button class="icon-btn" id="btnHelp" title="조작 안내">?</button>
   </div>
 </div>
@@ -211,6 +221,6 @@
 <div id="loadingScreen"><div class="load-emblem">✦</div><div class="load-txt">세계를 만드는 중…</div></div>
 
 <script src="three.min.js"></script>
-<script src="susu.js?v=20261211"></script>
+<script src="susu.js?v=20261211b"></script>
 </body>
 </html>

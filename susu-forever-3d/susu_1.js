@@ -68,9 +68,12 @@ const CLASSES = {
     skin: 0xd9ab88, hair: 0x3a2418, cloth: 0x7d1f1a, cloth2: 0x2c2320, metal: 0xb9b3a6, cloak: 0x6d1a16,
     blurb: '대검과 방패 · 강인한 근접전',
     skills: [
-      { id: 'whirl', name: '회전베기', key: '1', cd: 7, mana: 16, range: 4.6, icon: 'whirl' },
-      { id: 'charge', name: '돌진', key: '2', cd: 12, mana: 12, range: 14, icon: 'charge' },
-      { id: 'shout', name: '전투의 함성', key: '3', cd: 20, mana: 22, range: 9, icon: 'shout' }
+      { id: 'whirl', name: '회전베기', key: '1', cd: 7, mana: 16, range: 4.6, icon: 'whirl',
+        desc: '검을 크게 휘둘러 주변 5m의 적을 한 번에 베어냅니다. (피해 165%)' },
+      { id: 'charge', name: '돌진', key: '2', cd: 12, mana: 12, range: 14, icon: 'charge',
+        desc: '대상에게 순식간에 돌진해 강타합니다. (피해 215% · 1.3초 기절)' },
+      { id: 'shout', name: '전투의 함성', key: '3', cd: 20, mana: 22, range: 9, icon: 'shout',
+        desc: '12초간 내 공격력 25% 상승, 주변 적에게 80% 피해를 줍니다.' }
     ]
   },
   mage: {
@@ -79,9 +82,12 @@ const CLASSES = {
     skin: 0xe3bb9a, hair: 0xe8e2d2, cloth: 0x2f2b6e, cloth2: 0x1b1a3a, metal: 0x6d78c8, cloak: 0x241f52,
     blurb: '수정 지팡이 · 광역 화염과 냉기',
     skills: [
-      { id: 'fireball', name: '화염구', key: '1', cd: 3.5, mana: 20, range: 26, icon: 'fire' },
-      { id: 'frost', name: '얼음화살', key: '2', cd: 2.2, mana: 12, range: 26, icon: 'frost' },
-      { id: 'meteor', name: '유성 낙하', key: '3', cd: 16, mana: 38, range: 24, icon: 'meteor' }
+      { id: 'fireball', name: '화염구', key: '1', cd: 3.5, mana: 20, range: 26, icon: 'fire',
+        desc: '불덩이를 날려 맞은 적과 주변 4m에 폭발 피해를 줍니다. (피해 240%)' },
+      { id: 'frost', name: '얼음화살', key: '2', cd: 2.2, mana: 12, range: 26, icon: 'frost',
+        desc: '얼음 화살을 쏘아 175% 피해, 3초간 이동 속도를 55% 늦춥니다.' },
+      { id: 'meteor', name: '유성 낙하', key: '3', cd: 16, mana: 38, range: 24, icon: 'meteor',
+        desc: '하늘에서 유성을 떨어뜨려 반경 7m에 380% 광역 피해를 줍니다.' }
     ]
   },
   hunter: {
@@ -90,9 +96,12 @@ const CLASSES = {
     skin: 0xd7a67e, hair: 0x2a1c12, cloth: 0x35502c, cloth2: 0x3a2a1c, metal: 0x8a7a55, cloak: 0x2d3d24,
     blurb: '장궁과 덫 · 빠른 연사',
     skills: [
-      { id: 'multi', name: '연속 사격', key: '1', cd: 4, mana: 14, range: 30, icon: 'multi' },
-      { id: 'trap', name: '가시 덫', key: '2', cd: 10, mana: 16, range: 6, icon: 'trap' },
-      { id: 'volley', name: '화살 폭우', key: '3', cd: 17, mana: 30, range: 26, icon: 'volley' }
+      { id: 'multi', name: '연속 사격', key: '1', cd: 4, mana: 14, range: 30, icon: 'multi',
+        desc: '화살 3발을 빠르게 연사해 각각 105% 피해를 줍니다.' },
+      { id: 'trap', name: '가시 덫', key: '2', cd: 10, mana: 16, range: 6, icon: 'trap',
+        desc: '발밑에 가시 덫을 설치합니다. 밟은 적은 150% 피해 · 2.5초 속박.' },
+      { id: 'volley', name: '화살 폭우', key: '3', cd: 17, mana: 30, range: 26, icon: 'volley',
+        desc: '지정 지역에 화살비를 내려 4초간 광역 피해를 줍니다.' }
     ]
   }
 };

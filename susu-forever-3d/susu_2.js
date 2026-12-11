@@ -120,6 +120,177 @@ function makeRuneTexture(kind) {
 }
 const RUNE_TEX = { arcane: makeRuneTexture('arcane'), fire: makeRuneTexture('fire'), frost: makeRuneTexture('frost'), holy: makeRuneTexture('holy') };
 
+/* ---------- 환경(배경) 텍스처 · 교차 빌보드 ---------- */
+const ENV_TEX = {};
+const ENV_SWAY = [];
+const ENV_MATS = [];
+const PLANE_UP = new T.PlaneGeometry(1, 1);
+PLANE_UP.translate(0, 0.5, 0);    /* 바닥이 원점 */
+let mountainMat = null;
+const BEAMS = [];
+const HAZES = [];
+
+function loadEnvTextures(done) {
+  const loader = new T.TextureLoader();
+  const imgs = ['env_pine', 'env_maple', 'env_broadleaf', 'env_fern', 'env_grass', 'env_mountains'];
+  const tiles = ['tex_grass', 'tex_dirt', 'tex_rock'];
+  let left = imgs.length + tiles.length;
+  const fin = () => { left--; if (left <= 0 && done) done(); };
+  imgs.forEach(k => loader.load('sprites/' + k + '.png', tex => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+    tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.magFilter = T.LinearFilter;
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    ENV_TEX[k] = tex; fin();
+  }, undefined, () => fin()));
+  tiles.forEach(k => loader.load('sprites/' + k + '.jpg', tex => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    ENV_TEX[k] = tex; fin();
+  }, undefined, () => fin()));
+}
+
+/* 바람에 살짝 흔들리는 버텍스 셰이더 */
+function addWindSway(mat, amp) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = { value: 0 };
+    sh.uniforms.uSway = { value: amp === undefined ? 1 : amp };
+    sh.vertexShader = 'uniform float uTime;\nuniform float uSway;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+      {
+        vec3 iOff = vec3(0.0);
+        #ifdef USE_INSTANCING
+          iOff = instanceMatrix[3].xyz;
+        #endif
+        float hgt = max(position.y, 0.0);
+        float w1 = sin(uTime * 1.15 + iOff.x * 0.29 + iOff.z * 0.21);
+        float w2 = sin(uTime * 2.35 + iOff.z * 0.37 + iOff.x * 0.13 + 1.7);
+        float k = uSway * hgt * hgt * 0.06;
+        transformed.x += (w1 * 0.72 + w2 * 0.28) * k;
+        transformed.z += (w2 * 0.62 - w1 * 0.38) * k * 0.7;
+      }`);
+    mat.userData.shader = sh;
+  };
+  mat.customProgramCacheKey = () => 'susuEnvSway';
+  ENV_SWAY.push(mat);
+  return mat;
+}
+
+function envMat(key, opt) {
+  opt = opt || {};
+  const tex = ENV_TEX[key] || null;
+  const at = opt.alphaTest === undefined ? 0.45 : opt.alphaTest;
+  const mat = new T.MeshStandardMaterial({
+    map: tex, alphaTest: at, side: T.DoubleSide,
+    roughness: opt.rough === undefined ? 0.95 : opt.rough, metalness: 0,
+    color: opt.color === undefined ? 0xffffff : opt.color, transparent: false
+  });
+  if (tex) {
+    mat.customDepthMaterial = new T.MeshDepthMaterial({
+      depthPacking: T.RGBADepthPacking, map: tex, alphaTest: at + 0.05, side: T.DoubleSide
+    });
+  }
+  if (opt.sway !== 0) addWindSway(mat, opt.sway);
+  ENV_MATS.push(mat);
+  return mat;
+}
+
+/* 같은 나무/수풀을 90도 교차한 두 장으로 세워 입체감을 준다 */
+function billboardField(key, spots, opt) {
+  opt = opt || {};
+  if (!spots.length) return;
+  const mat = envMat(key, opt);
+  const n = spots.length;
+  const imA = new T.InstancedMesh(PLANE_UP, mat, n);
+  const imB = new T.InstancedMesh(PLANE_UP, mat, n);
+  imA.frustumCulled = false; imB.frustumCulled = false;
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+  const v = new T.Vector3(), sc = new T.Vector3();
+  const h0 = opt.h0 === undefined ? 2 : opt.h0, h1 = opt.h1 === undefined ? h0 * 1.3 : opt.h1;
+  const aspect = opt.aspect === undefined ? 0.7 : opt.aspect;
+  for (let i = 0; i < n; i++) {
+    const p = spots[i];
+    const x = p[0], z = p[1];
+    const y = p[2] === undefined ? terrainHeight(x, z) : p[2];
+    const h = h0 + Math.random() * Math.max(0.001, h1 - h0);
+    const w = h * aspect * (0.9 + Math.random() * 0.22);
+    const rot = p[3] === undefined ? Math.random() * TAU : p[3];
+    e.set(0, rot, 0); q.setFromEuler(e);
+    v.set(x, y - 0.06, z); sc.set(w, h, 1);
+    m4.compose(v, q, sc); imA.setMatrixAt(i, m4);
+    e.set(0, rot + Math.PI / 2, 0); q.setFromEuler(e);
+    m4.compose(v, q, sc); imB.setMatrixAt(i, m4);
+    if (opt.tintFn) {
+      const c = opt.tintFn(x, z, i);
+      if (c) { imA.setColorAt(i, c); imB.setColorAt(i, c); }
+    }
+  }
+  imA.castShadow = imB.castShadow = opt.shadow !== false;
+  imA.receiveShadow = imB.receiveShadow = true;
+  scene.add(imA); scene.add(imB);
+}
+
+/* 햇살 빛줄기 텍스처 */
+function makeBeamTexture() {
+  const W = 128, H = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, 'rgba(255,246,214,0.85)');
+  grd.addColorStop(0.35, 'rgba(255,232,180,0.30)');
+  grd.addColorStop(1, 'rgba(255,214,150,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  const img = g.getImageData(0, 0, W, H);
+  const d = img.data;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const t = x / (W - 1);
+      const f = Math.pow(Math.sin(Math.PI * t), 1.6);
+      d[(y * W + x) * 4 + 3] *= f;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+/* 따뜻한 아침 빛줄기 · 원경 안개 */
+function buildAtmosphere() {
+  const beamTex = makeBeamTexture();
+  const sunAz = Math.atan2(0.72, 0.55);
+  for (let i = 0; i < 8; i++) {
+    const a = sunAz + wr(-0.55, 0.55);
+    const r = wr(105, 215);
+    const mat = new T.SpriteMaterial({
+      map: beamTex, color: 0xffe9bc, transparent: true, opacity: wr(0.05, 0.12),
+      blending: T.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const sp = new T.Sprite(mat);
+    sp.position.set(Math.cos(a) * r, wr(52, 92), Math.sin(a) * r);
+    sp.scale.set(wr(24, 58), wr(120, 210), 1);
+    sp.userData.ph = wr(0, TAU);
+    sp.userData.baseOp = mat.opacity;
+    scene.add(sp); BEAMS.push(sp);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = sunAz + wr(-0.9, 0.9);
+    const r = wr(150, 250);
+    const mat = new T.SpriteMaterial({
+      map: GLOW_TEX, color: 0xffdcae, transparent: true, opacity: 0.10,
+      blending: T.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const sp = new T.Sprite(mat);
+    sp.position.set(Math.cos(a) * r, wr(10, 34), Math.sin(a) * r);
+    sp.scale.setScalar(wr(120, 240));
+    sp.userData.ph = wr(0, TAU);
+    sp.userData.baseOp = mat.opacity;
+    scene.add(sp); HAZES.push(sp);
+  }
+}
+
 /* ---------- 지오메트리 병합 ---------- */
 function paintGeo(geo, color, jitter = 0.05) {
   const n = geo.attributes.position.count;
@@ -201,7 +372,7 @@ function initLights() {
   ambLight = new T.AmbientLight(0x94a8bc, 0.25);
   scene.add(ambLight);
 
-  sun = new T.DirectionalLight(0xfff2d6, 2.4);
+  sun = new T.DirectionalLight(0xfff0d2, 2.4);
   sun.position.set(48, 78, 40);
   sun.castShadow = true;
   const mobile = isMobile();
@@ -224,9 +395,11 @@ function buildTerrain() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new T.Color();
-  const grass0 = new T.Color(0x6a8a3a), grass0b = new T.Color(0x87973f), grass1 = new T.Color(0x4a5238);
-  const grass2 = new T.Color(0x3a2a24), rock = new T.Color(0x6f6a5e), dirt = new T.Color(0x6b543a);
-  const ash = new T.Color(0x2e2420);
+  /* 잔디 텍스처에 곱해지는 지역별 색조(밝게 유지) */
+  const tintGrassA = new T.Color(0xf6f8ea), tintGrassB = new T.Color(0xd8dc9a);
+  const tintRuin = new T.Color(0x6c626e), tintRuinB = new T.Color(0x433c48);
+  const tintAsh = new T.Color(0x5c3630), tintLava = new T.Color(0x7c3a24);
+  const tintRock = new T.Color(0xb8b4ac), tintDirt = new T.Color(0xd8b78e);
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -238,49 +411,52 @@ function buildTerrain() {
     const n2 = fbm(x * 0.21, z * 0.21, 2);
 
     if (zn === 0) {
-      c.copy(grass0).lerp(grass0b, clamp(n1 * 1.4 - 0.2, 0, 1));
-      c.offsetHSL(0, 0, (n2 - 0.5) * 0.1);
+      c.copy(tintGrassA).lerp(tintGrassB, clamp(n1 * 1.4 - 0.2, 0, 1));
+      c.offsetHSL(0, 0, (n2 - 0.5) * 0.10);
     } else if (zn === 1) {
-      c.copy(grass1).lerp(ash, clamp(n1 * 1.2 - 0.15, 0, 1) * 0.8);
-      c.offsetHSL(0.02, 0.05, (n2 - 0.5) * 0.08);
+      c.copy(tintRuin).lerp(tintRuinB, clamp(n1 * 1.2 - 0.15, 0, 1) * 0.8);
+      c.offsetHSL(0, -0.05, (n2 - 0.5) * 0.08);
     } else {
-      c.copy(ash).lerp(new T.Color(0x6a3324), clamp(n1 * 1.3 - 0.3, 0, 1) * 0.8);
-      c.offsetHSL(0, 0.05, (n2 - 0.5) * 0.06);
+      c.copy(tintAsh).lerp(tintLava, clamp(n1 * 1.3 - 0.3, 0, 1) * 0.8);
+      c.offsetHSL(0, 0.06, (n2 - 0.5) * 0.06);
     }
     /* 경사면 바위 */
     const hx = terrainHeight(x + 1.6, z) - h, hz = terrainHeight(x, z + 1.6) - h;
     const slope = Math.min(1, Math.hypot(hx, hz) / 2.3);
-    if (slope > 0.22) c.lerp(zn === 2 ? new T.Color(0x4a3430) : rock, smoothstep(0.22, 0.8, slope) * 0.85);
-    /* 산책로 */
+    if (slope > 0.22) c.lerp(tintRock, smoothstep(0.22, 0.8, slope) * 0.85);
+    /* 산책로 주변 흙색 */
     if (p.dist < 5.6) {
       const t = smoothstep(5.6, 3.4, p.dist);
-      c.lerp(zn === 2 ? new T.Color(0x3c2a24) : dirt, t * 0.92);
+      c.lerp(tintDirt, t * 0.85);
     }
-    /* 물기 / 이끼 */
     c.offsetHSL(0, 0, (n2 - 0.5) * 0.03);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new T.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 });
+  const gTex = ENV_TEX.tex_grass || null;
+  if (gTex) { gTex.wrapS = gTex.wrapT = T.MirroredRepeatWrapping; gTex.repeat.set(150, 150); }
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, map: gTex, roughness: 0.97, metalness: 0.0 });
   terrainMesh = new T.Mesh(geo, mat);
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  /* 먼 산맥 */
-  const mgeos = [];
-  for (let i = 0; i < 34; i++) {
-    const a = i / 34 * TAU + wr(-0.05, 0.05);
-    const r = wr(255, 320);
-    const hgt = wr(38, 96);
-    const g = new T.ConeGeometry(wr(28, 62), hgt, 7, 1);
-    paintGeo(g, i % 3 === 0 ? 0x4a5364 : 0x556275, 0.06);
-    xform(g, [Math.cos(a) * r, hgt / 2 - 14, Math.sin(a) * r], [0, wr(0, TAU), 0]);
-    mgeos.push(g);
+  /* 먼 산맥 — 그려진 파노라마 실루엣 링 */
+  const mTex = ENV_TEX.env_mountains || null;
+  if (mTex) {
+    mTex.wrapS = T.RepeatWrapping; mTex.wrapT = T.ClampToEdgeWrapping;
+    mTex.repeat.set(4, 1);
   }
-  const mm = new T.Mesh(mergeGeos(mgeos), new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
-  mm.frustumCulled = false;
-  scene.add(mm);
+  mountainMat = new T.MeshBasicMaterial({
+    map: mTex, transparent: true, alphaTest: 0.5, side: T.BackSide,
+    depthWrite: false, fog: false, color: 0xd6e2ee
+  });
+  const mGeo = new T.CylinderGeometry(470, 470, 84, 96, 1, true);
+  const mMesh = new T.Mesh(mGeo, mountainMat);
+  mMesh.position.y = 29;
+  mMesh.renderOrder = -1;
+  mMesh.frustumCulled = false;
+  scene.add(mMesh);
 }
 
 /* ---------- 돌길 리본 ---------- */
@@ -288,7 +464,7 @@ function buildPath() {
   const geos = [];
   const W = 3.5;
   const N = PATH_LEN;
-  const posArr = [], colArr = [], idxArr = [];
+  const posArr = [], colArr = [], idxArr = [], uvArr = [];
   const cols = [];
   for (let i = 0; i < N; i++) {
     const p = PATH_SAMPLES[i];
@@ -304,9 +480,10 @@ function buildPath() {
       const x = p.x + nx * off, z = p.z + nz * off;
       posArr.push(x, terrainHeight(x, z) + 0.055 + (1 - Math.abs(k - 1)) * 0.02, z);
       const n = fbm(x * 0.5, z * 0.5, 2);
-      const base = zn === 0 ? [0.46, 0.38, 0.27] : zn === 1 ? [0.34, 0.31, 0.27] : [0.28, 0.19, 0.16];
-      const j = 0.78 + n * 0.5;
+      const base = zn === 0 ? [1.0, 0.90, 0.74] : zn === 1 ? [0.80, 0.78, 0.74] : [0.74, 0.52, 0.42];
+      const j = 0.86 + n * 0.28;
       colArr.push(base[0] * j, base[1] * j, base[2] * j);
+      uvArr.push(k / 2, i * 0.34);
     }
     if (i < N - 1) {
       const a = i * 3, b = (i + 1) * 3;
@@ -319,23 +496,27 @@ function buildPath() {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(posArr, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colArr, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvArr, 2));
   geo.setIndex(idxArr);
   geo.computeVertexNormals();
-  pathMesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const dTex = ENV_TEX.tex_dirt || null;
+  if (dTex) { dTex.wrapS = dTex.wrapT = T.MirroredRepeatWrapping; dTex.repeat.set(1, 1); }
+  pathMesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, map: dTex, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1 }));
   pathMesh.receiveShadow = true;
   scene.add(pathMesh);
 
   /* 길 위 판석 */
-  const slabGeo = new T.BoxGeometry(0.92, 0.08, 0.72);
-  paintGeo(slabGeo, 0x7f7260, 0.16);
-  const slabMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const slabGeo = new T.BoxGeometry(0.92, 0.06, 0.72);
+  paintGeo(slabGeo, 0xefe6d6, 0.10);
+  const rTex = ENV_TEX.tex_rock || null;
+  const slabMat = new T.MeshStandardMaterial({ vertexColors: true, map: rTex, roughness: 0.95 });
   const slabM = [];
   for (let i = 0; i < 300; i++) {
     const p = PATH_SAMPLES[Math.floor(wr(0, PATH_LEN - 1))];
     const ox = wr(-2.6, 2.6), oz = wr(-1.4, 1.4);
     const x = p.x + ox, z = p.z + oz;
     const m = new T.Matrix4();
-    m.compose(new T.Vector3(x, terrainHeight(x, z) + 0.06, z), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)), new T.Vector3(wr(0.6, 1.3), 1, wr(0.6, 1.2)));
+    m.compose(new T.Vector3(x, terrainHeight(x, z) + 0.02, z), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)), new T.Vector3(wr(0.6, 1.1), 1, wr(0.6, 1.05)));
     slabM.push(m);
   }
   const imSlab = new T.InstancedMesh(slabGeo, slabMat, slabM.length);
@@ -382,10 +563,24 @@ function scatterPositions(count, zoneId, minPathDist, avoid) {
   return out;
 }
 
+function makeRockGeo(seed) {
+  const g = new T.IcosahedronGeometry(1, 2);
+  const pos = g.attributes.position;
+  const v = new T.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = (fbm(v.x * 1.7 + seed, v.z * 1.7 + seed * 0.7, 3) - 0.5) * 0.6
+            + (fbm(v.y * 2.4 + seed, v.x * 2.4 + seed, 2) - 0.5) * 0.32;
+    const s = 1 + n;
+    pos.setXYZ(i, v.x * s, v.y * s * 0.82, v.z * s);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 function buildForest() {
-  /* 소나무 */
-  const pinePos = scatterPositions(165, 0, 7, [[CFG.spawn.x, CFG.spawn.z, 12], [8, -60, 10]]);
-  /* 길을 따라 이어지는 소나무 숲 (사진 속 구도) */
+  /* ── 소나무 숲 (일러스트 교차 카드) ── */
+  const pinePos = scatterPositions(150, 0, 7, [[CFG.spawn.x, CFG.spawn.z, 12], [8, -60, 10]]);
   for (let i = 3; i < PATH_LEN - 4; i += 5) {
     const p = PATH_SAMPLES[i];
     if (zoneAt(p.x, p.z) > 0) continue;
@@ -393,73 +588,55 @@ function buildForest() {
     const tx = p2.x - p0.x, tz = p2.z - p0.z, l = Math.hypot(tx, tz) || 1;
     const nx = -tz / l, nz = tx / l;
     for (const side of [-1, 1]) {
-      if (wr(0, 1) > 0.8) continue;
-      const off = wr(10, 26);
+      if (wr(0, 1) > 0.78) continue;
+      const off = wr(11, 27);
       const x = p.x + nx * off * side + wr(-2, 2), z = p.z + nz * off * side + wr(-2, 2);
-      pinePos.push([x, z, terrainHeight(x, z)]);
+      pinePos.push([x, z]);
       if (wr(0, 1) < 0.4) {
         const off2 = off + wr(4, 9);
         const x2 = p.x + nx * off2 * side, z2 = p.z + nz * off2 * side;
-        pinePos.push([x2, z2, terrainHeight(x2, z2)]);
+        pinePos.push([x2, z2]);
       }
     }
   }
-  const trunkGeo = paintGeo(new T.CylinderGeometry(0.18, 0.34, 2.8, 5).translate(0, 1.4, 0), 0x4a3524, 0.08);
-  const l1 = paintGeo(new T.ConeGeometry(1.75, 2.9, 7).translate(0, 3.6, 0), 0x25401f, 0.1);
-  const l2 = paintGeo(new T.ConeGeometry(1.32, 2.4, 7).translate(0, 4.8, 0), 0x2b4a24, 0.1);
-  const l3 = paintGeo(new T.ConeGeometry(0.86, 1.9, 7).translate(0, 5.9, 0), 0x315326, 0.1);
-  const matTree = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   pinePos.forEach(p => TREES.push([p[0], p[1], 1.9]));
-  const mkIM = (geo) => {
-    const im = new T.InstancedMesh(geo, matTree, pinePos.length);
-    pinePos.forEach((p, i) => {
-      const m = new T.Matrix4();
-      const s = wr(0.75, 1.35);
-      m.compose(new T.Vector3(p[0], p[2] - 0.1, p[1]),
-        new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-        new T.Vector3(s, s * wr(0.9, 1.25), s));
-      im.setMatrixAt(i, m);
-    });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im); return im;
-  };
-  mkIM(trunkGeo); mkIM(l1); mkIM(l2); mkIM(l3);
+  billboardField('env_pine', pinePos, {
+    h0: 7.2, h1: 11.5, aspect: 0.53, sway: 0.8,
+    tintFn: () => new T.Color(0.86 + Math.random() * 0.2, 0.9 + Math.random() * 0.14, 0.8 + Math.random() * 0.18)
+  });
 
-  /* 시작 지점을 감싸는 소나무 군락 (사진 구도) */
+  /* 시작 지점을 감싸는 소나무 군락 */
   const framePines = [[-96, 22], [-104, 12], [-112, 30], [-84, 30], [-78, 20], [-120, 44], [-60, 30], [-52, 20], [-128, 62], [-70, 52],
     [-82, -14], [-93, -24], [-63, -20], [-75, -34], [-99, -40], [-57, -38], [-88, -54], [-70, -58], [-106, -58], [-52, -52],
     [-46, -12], [-40, -28], [-112, -12], [-118, -34], [-34, -46], [-126, -50]];
-  const fIMs = [];
-  [[trunkGeo], [l1], [l2], [l3]].forEach(([geo]) => {
-    const im = new T.InstancedMesh(geo, matTree, framePines.length);
-    framePines.forEach((p, i) => {
-      const m = new T.Matrix4();
-      const s2 = wr(1.0, 1.5);
-      m.compose(new T.Vector3(p[0] + wr(-2, 2), terrainHeight(p[0], p[1]) - 0.1, p[1] + wr(-2, 2)),
-        new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-        new T.Vector3(s2, s2 * wr(0.95, 1.2), s2));
-      im.setMatrixAt(i, m);
-    });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im); fIMs.push(im);
+  billboardField('env_pine', framePines.map(p => [p[0] + wr(-2, 2), p[1] + wr(-2, 2)]), {
+    h0: 8.6, h1: 13, aspect: 0.53, sway: 0.7
   });
 
-  /* 풀 포기 */
-  const grassGeo = paintGeo(new T.ConeGeometry(0.16, 0.55, 3).translate(0, 0.26, 0), 0x6f8f3c, 0.18);
-  const grassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
-  const gPos = scatterPositions(2200, 0, 1.2);
-  const imGrass = new T.InstancedMesh(grassGeo, grassMat, gPos.length);
-  gPos.forEach((p, i) => {
-    const m = new T.Matrix4();
-    const s3 = wr(0.7, 1.6);
-    m.compose(new T.Vector3(p[0], p[2], p[1]), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), wr(-0.15, 0.15))), new T.Vector3(s3, s3, s3));
-    imGrass.setMatrixAt(i, m);
+  /* ── 들풀 · 야생화 ── */
+  const gPos = scatterPositions(isMobile() ? 1100 : 1600, 0, 1.2);
+  /* 길을 따라 촘촘한 풀숲 (플레이어가 다니는 곳을 초록으로) */
+  const nearPath = [];
+  const gN = isMobile() ? 1800 : 2800;
+  for (let i = 0; i < gN; i++) {
+    const sp = PATH_SAMPLES[Math.floor(Math.random() * (PATH_LEN - 1))];
+    const ang = Math.random() * TAU;
+    const off = 2.6 + Math.pow(Math.random(), 0.65) * 24;
+    const x = sp.x + Math.cos(ang) * off, z = sp.z + Math.sin(ang) * off;
+    if (zoneAt(x, z) !== 0) continue;
+    nearPath.push([x, z]);
+  }
+  billboardField('env_grass', gPos.concat(nearPath), {
+    h0: 0.55, h1: 1.3, aspect: 1.42, sway: 2.6, shadow: false,
+    tintFn: () => new T.Color(0.86 + Math.random() * 0.16, 1.02 + Math.random() * 0.1, 0.7 + Math.random() * 0.14)
   });
-  imGrass.receiveShadow = true;
-  scene.add(imGrass);
+  billboardField('env_grass', scatterPositions(560, 1, 1.4), {
+    h0: 0.45, h1: 0.9, aspect: 1.42, sway: 2.4, shadow: false,
+    tintFn: () => new T.Color(0.58, 0.64, 0.55)
+  });
 
-  /* 단풍나무 */
-  const autumnPos = scatterPositions(86, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 14]]);
+  /* ── 단풍나무 ── */
+  const autumnPos = scatterPositions(70, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 14]]);
   for (let i = 10; i < PATH_LEN - 4; i += 13) {
     const p = PATH_SAMPLES[i];
     if (zoneAt(p.x, p.z) > 0) continue;
@@ -468,79 +645,62 @@ function buildForest() {
     const nx = -tz / l, nz = tx / l;
     const side = wr(0, 1) < 0.5 ? -1 : 1;
     const off = wr(6, 14);
-    const x = p.x + nx * off * side, z = p.z + nz * off * side;
-    autumnPos.push([x, z, terrainHeight(x, z)]);
+    autumnPos.push([p.x + nx * off * side, p.z + nz * off * side]);
   }
-  [[-58, -10], [-84, -6], [-46, -30], [-104, -34], [-64, -46]].forEach(p2 => autumnPos.push([p2[0], p2[1], terrainHeight(p2[0], p2[1])]));
-  const at = paintGeo(new T.CylinderGeometry(0.22, 0.42, 3.4, 6).translate(0, 1.7, 0), 0x54402c, 0.08);
-  const canopy = paintGeo(new T.IcosahedronGeometry(2.05, 1).translate(0, 4.5, 0), 0xffffff, 0.02);
-  const matAut = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-  const imAt = new T.InstancedMesh(at, matAut, autumnPos.length);
-  const imCan = new T.InstancedMesh(canopy, matAut, autumnPos.length * 2);
-  const palette = [0xb4562a, 0xcf7a2a, 0xd9a832, 0x9c3a22, 0xc0502c, 0x7d8a35];
+  [[-58, -10], [-84, -6], [-46, -30], [-104, -34], [-64, -46]].forEach(p2 => autumnPos.push([p2[0], p2[1]]));
   autumnPos.forEach(p => TREES.push([p[0], p[1], 2.1]));
-  autumnPos.forEach((p, i) => {
-    const s = wr(0.85, 1.4);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] - 0.05, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-      new T.Vector3(s, s * wr(0.95, 1.2), s));
-    imAt.setMatrixAt(i, m);
-    imCan.setMatrixAt(i * 2, m);
-    const m2 = new T.Matrix4();
-    m2.compose(new T.Vector3(p[0] + wr(-0.8, 0.8), p[2] + wr(0.6, 1.4), p[1] + wr(-0.8, 0.8)),
-      new T.Quaternion().setFromEuler(new T.Euler(wr(0, 1), wr(0, TAU), wr(0, 1))),
-      new T.Vector3(s * 0.62, s * 0.55, s * 0.62));
-    imCan.setMatrixAt(i * 2 + 1, m2);
-    const col = new T.Color(pick(palette));
-    imCan.setColorAt(i * 2, col);
-    imCan.setColorAt(i * 2 + 1, col.clone().offsetHSL(0, 0, 0.05));
+  billboardField('env_maple', autumnPos, {
+    h0: 6.4, h1: 9.8, aspect: 1.0, sway: 0.62,
+    tintFn: () => new T.Color(0.95 + Math.random() * 0.12, 0.9 + Math.random() * 0.12, 0.85 + Math.random() * 0.12)
   });
-  imAt.castShadow = true; imCan.castShadow = true; imCan.receiveShadow = true;
-  scene.add(imAt); scene.add(imCan);
 
-  /* 바위 */
-  const rockPos = scatterPositions(120, 0, 6).concat(scatterPositions(80, 1, 5)).concat(scatterPositions(70, 2, 5));
-  const rockGeo = paintGeo(new T.IcosahedronGeometry(1, 0), 0xffffff, 0.02);
-  const rockMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.03 });
-  const imRock = new T.InstancedMesh(rockGeo, rockMat, rockPos.length);
-  rockPos.forEach((p, i) => {
-    const s = wr(0.5, 2.6);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] + s * 0.25, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(wr(0, 3.1), wr(0, 3.1), wr(0, 3.1))),
-      new T.Vector3(s * wr(0.8, 1.4), s * wr(0.6, 1.1), s * wr(0.8, 1.4)));
-    imRock.setMatrixAt(i, m);
-    const zn = zoneAt(p[0], p[1]);
-    const col = zn === 0 ? new T.Color(0x8b8474) : zn === 1 ? new T.Color(0x6b6270) : new T.Color(0x4a3330);
-    col.offsetHSL(0, 0, wr(-0.06, 0.06));
-    imRock.setColorAt(i, col);
+  /* ── 정글 활엽수 ── */
+  const junglePos = scatterPositions(58, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 16]])
+    .concat(scatterPositions(46, 1, 6));
+  junglePos.forEach(p => TREES.push([p[0], p[1], 2.3]));
+  billboardField('env_broadleaf', junglePos, {
+    h0: 8.5, h1: 13.5, aspect: 0.9, sway: 0.5,
+    tintFn: () => new T.Color(0.78, 0.92 + Math.random() * 0.1, 0.76)
   });
-  imRock.castShadow = true; imRock.receiveShadow = true;
-  scene.add(imRock);
 
-  /* 덤불 */
-  const bushPos = scatterPositions(160, 0, 5).concat(scatterPositions(70, 1, 4));
-  const bushGeo = paintGeo(new T.IcosahedronGeometry(0.62, 0), 0xffffff, 0.02);
-  const bushMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  const imBush = new T.InstancedMesh(bushGeo, bushMat, bushPos.length);
-  bushPos.forEach((p, i) => {
-    const s = wr(0.7, 1.5);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] + s * 0.28, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-      new T.Vector3(s, s * 0.75, s));
-    imBush.setMatrixAt(i, m);
-    const zn = zoneAt(p[0], p[1]);
-    imBush.setColorAt(i, zn === 0 ? new T.Color(0x47632c) : new T.Color(0x39442c));
+  /* ── 수풀 · 양치식물 ── */
+  const fernPos = scatterPositions(150, 0, 5.5).concat(scatterPositions(70, 1, 4.5));
+  billboardField('env_fern', fernPos, {
+    h0: 0.85, h1: 1.6, aspect: 1.55, sway: 1.7,
+    tintFn: () => new T.Color(0.85 + Math.random() * 0.15, 0.95, 0.8)
   });
-  imBush.castShadow = true;
-  scene.add(imBush);
 
-  /* 죽은 나무 (폐허) */
+  /* ── 바위 (울퉁불퉁한 자연석 + 이끼 텍스처) ── */
+  const rockPos = scatterPositions(110, 0, 6).concat(scatterPositions(70, 1, 5)).concat(scatterPositions(60, 2, 5));
+  const rTex = ENV_TEX.tex_rock || null;
+  if (rTex) { rTex.wrapS = rTex.wrapT = T.MirroredRepeatWrapping; rTex.repeat.set(1.4, 1.4); }
+  const rockMat = new T.MeshStandardMaterial({ map: rTex, roughness: 0.95, metalness: 0.03 });
+  const rGeos = [makeRockGeo(2.1), makeRockGeo(9.3), makeRockGeo(17.7)];
+  rGeos.forEach((g2, vi) => {
+    const sel = rockPos.filter((_, i) => i % 3 === vi);
+    if (!sel.length) return;
+    const im = new T.InstancedMesh(g2, rockMat, sel.length);
+    im.frustumCulled = false;
+    sel.forEach((p, i) => {
+      const s = wr(0.6, 2.4);
+      const m = new T.Matrix4();
+      m.compose(new T.Vector3(p[0], p[2] + s * 0.18, p[1]),
+        new T.Quaternion().setFromEuler(new T.Euler(wr(-0.22, 0.22), wr(0, TAU), wr(-0.22, 0.22))),
+        new T.Vector3(s * wr(0.9, 1.45), s * wr(0.55, 0.9), s * wr(0.9, 1.45)));
+      im.setMatrixAt(i, m);
+      const zn = zoneAt(p[0], p[1]);
+      const col = zn === 0 ? new T.Color(0xa9a394) : zn === 1 ? new T.Color(0x8b8290) : new T.Color(0x6b4a42);
+      col.offsetHSL(0, 0, wr(-0.07, 0.08));
+      im.setColorAt(i, col);
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    scene.add(im);
+  });
+
+  /* ── 죽은 나무 (폐허) ── */
   const deadGeos = [];
-  const dt = paintGeo(new T.CylinderGeometry(0.2, 0.45, 4.2, 5).translate(0, 2.1, 0), 0x4b4038, 0.06);
-  deadGeos.push(dt);
+  const dtree = paintGeo(new T.CylinderGeometry(0.2, 0.45, 4.2, 5).translate(0, 2.1, 0), 0x4b4038, 0.06);
+  deadGeos.push(dtree);
   for (let i = 0; i < 5; i++) {
     const br = paintGeo(new T.CylinderGeometry(0.05, 0.15, wr(1.4, 2.6), 4).translate(0, 1, 0), 0x453b34, 0.06);
     xform(br, [0, wr(2.0, 3.9), 0], [wr(-0.9, 0.9), wr(0, TAU), wr(-0.9, 0.9)]);
@@ -560,11 +720,12 @@ function buildForest() {
   imDead.castShadow = true;
   scene.add(imDead);
 
-  /* 화산 흑요석 가시 */
-  const spikeGeo = paintGeo(new T.ConeGeometry(0.75, 4.6, 5).translate(0, 2.3, 0), 0x2c2024, 0.05);
+  /* ── 화산 흑요석 가시 ── */
+  const spikeGeo = paintGeo(new T.ConeGeometry(0.75, 3.8, 5).translate(0, 1.9, 0), 0x2c2024, 0.05);
   const spikeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
   const spikePos = scatterPositions(46, 2, 6);
   const imSpike = new T.InstancedMesh(spikeGeo, spikeMat, spikePos.length);
+  spikePos.forEach(p => TREES.push([p[0], p[1], 1.5]));
   spikePos.forEach((p, i) => {
     const s = wr(0.6, 1.8);
     const m = new T.Matrix4();
@@ -858,6 +1019,7 @@ function initWorld() {
   buildTorches();
   buildLava();
   buildCrystalDecor();
+  buildAtmosphere();
 
   /* 종족/지역 표식 나무? (생략) */
 }
@@ -921,6 +1083,26 @@ function updateWorld(dt, t, playerPos) {
     es.pts.geometry.attributes.position.needsUpdate = true;
   }
   skyMesh.position.set(camera.position.x, 0, camera.position.z);
+
+  /* 바람에 흔들리는 풀·나뭇잎 */
+  for (let i = 0; i < ENV_SWAY.length; i++) {
+    const m = ENV_SWAY[i];
+    if (m.userData.shader) m.userData.shader.uniforms.uTime.value = t;
+  }
+  /* 햇살 빗줄기 · 원경 안개 호흡 */
+  for (let i = 0; i < BEAMS.length; i++) {
+    const sp = BEAMS[i];
+    sp.material.opacity = sp.userData.baseOp * (0.7 + Math.sin(t * 0.55 + sp.userData.ph) * 0.3);
+    sp.material.rotation += 0.0004;
+  }
+  for (let i = 0; i < HAZES.length; i++) {
+    const sp = HAZES[i];
+    sp.material.opacity = sp.userData.baseOp * (0.75 + Math.sin(t * 0.4 + sp.userData.ph) * 0.25);
+  }
+  /* 먼 산맥은 안개색에 녹여 깊이감을 준다 */
+  if (mountainMat) {
+    mountainMat.color.copy(fogColorCur).lerp(new T.Color(0xffffff), 0.42);
+  }
 
   /* 카메라 흔들림 */
   if (camShake > 0) {

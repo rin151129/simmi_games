@@ -142,12 +142,20 @@ class Actor {
     this.fade = 1;
     this.bob = 0;
     this.flipX = 1;
+    this.attackDur = 0.5;      /* 공격 포즈 유지 시간 */
+    this.hitT = 0;             /* 피격 반동 */
+    this.deathT = -1;          /* 사망 넘어짐 */
+    this.dustOn = true;        /* 발밑 먼지 */
+    this.stepAcc = 0;
   }
 
   setState(s) {
     if (this.state !== s) { this.state = s; this.stateT = 0; }
   }
   flash() { this.flashT = 0.16; }
+  hitReact() { this.hitT = 0.26; }
+  playDeath() { this.deathT = 0; this.state = 'idle'; }
+  resetDeath() { this.deathT = -1; this.mesh.rotation.z = 0; }
   setOpacity(v) {
     this.fade = v;
     this.material.opacity = v;
@@ -156,21 +164,97 @@ class Actor {
     this.runeMat.opacity = Math.min(this.runeMat.opacity, v);
   }
 
+  /* 발밑 먼지 파티클(걷기·달리기 발딛는 순간) */
+  spawnDust(run, camPos) {
+    if (typeof addEffect !== 'function' || !GLOW_TEX) return;
+    const cp = camPos || (typeof camera !== 'undefined' ? camera.position : null);
+    if (cp && this.pos.distanceTo(cp) > 30) return;
+    if (!run && Math.random() < 0.35) return;
+    const n = run ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const mat = new T.SpriteMaterial({ map: GLOW_TEX, color: 0xbcaa86, transparent: true, opacity: 0, depthWrite: false });
+      const sp = new T.Sprite(mat);
+      sp.position.set(this.pos.x + rnd(-0.24, 0.24), this.pos.y + 0.10, this.pos.z + rnd(-0.24, 0.24));
+      sp.scale.setScalar(run ? 0.5 : 0.36);
+      const grow = run ? 0.75 : 0.5;
+      addEffect(sp, run ? 0.5 : 0.62, (e, p) => {
+        mat.opacity = (1 - p) * (run ? 0.38 : 0.26);
+        sp.position.y += 0.004 + p * 0.005;
+        sp.scale.setScalar((run ? 0.5 : 0.36) * (0.7 + p * grow));
+      });
+    }
+  }
+
   update(dt, t, camPos) {
     this.stateT += dt;
-    /* 프레임 선택 */
+    const prevFrame = this.frame;
+
+    /* ── 프레임 선택: 걷기·달리기 전환을 눈에 띄게 빠르게 ── */
     let fr = 0;
-    if (this.state === 'walk') fr = 1 + (Math.floor(this.stateT * 4.2) % 2);
-    else if (this.state === 'run') fr = 1 + (Math.floor(this.stateT * 7.5) % 2);
+    if (this.state === 'walk') fr = 1 + (Math.floor(this.stateT * 7.4) % 2);
+    else if (this.state === 'run') fr = 1 + (Math.floor(this.stateT * 11.5) % 2);
     else if (this.state === 'attack') fr = 3;
     else fr = 0;
     this.frame = fr;
     const sh = this.material.userData.shader;
     if (sh) sh.uniforms.uFrame.value = fr;
 
-    /* 바운스 */
-    const speedBob = (this.state === 'run') ? 0.075 : (this.state === 'walk') ? 0.045 : 0.012;
-    this.mesh.position.y = Math.abs(Math.sin(t * (this.state === 'run' ? 9 : 5.5) + this.bob)) * speedBob;
+    const h = this.height / 2.05;                    /* 키 보정 */
+    const flip = this.mesh.scale.x < 0 ? -1 : 1;     /* 좌우 반전 유지 */
+    let offX = 0, offY = 0, roll = 0, scX = 1, scY = 1;
+
+    /* ── 걷기 / 달리기: 상하 바운스 + 좌우 기울기 + 찌그러짐 ── */
+    if (this.state === 'walk' || this.state === 'run') {
+      const run = this.state === 'run';
+      const rate = run ? 11.5 : 7.4;
+      const phase = this.stateT * rate;
+      const bounce = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);   /* 발 딛을 때 1 */
+      offY = bounce * (run ? 0.22 : 0.11) * h;
+      roll = (fr === 1 ? 1 : -1) * (run ? 0.075 : 0.055);
+      scX = 1 - bounce * (run ? 0.035 : 0.02);
+      scY = 1 + bounce * (run ? 0.055 : 0.035);
+      if (fr !== prevFrame && this.dustOn) this.spawnDust(run, camPos);
+    }
+    /* ── 대기: 숨쉬기 ── */
+    else if (this.state === 'idle') {
+      const br = Math.sin(t * 1.7 + this.bob);
+      offY = br * 0.012 * h;
+      scY = 1 + br * 0.012;
+      roll = br * 0.006;
+    }
+    /* ── 공격: 앞으로 확 치고 나가는 런지 + 반동 기울기 ── */
+    else if (this.state === 'attack') {
+      const dur = this.attackDur || 0.45;
+      const a = clamp(this.stateT / dur, 0, 1);
+      const lunge = Math.sin(clamp(a * 1.25, 0, 1) * Math.PI);      /* 약 0.2초에 정점 */
+      offY = lunge * 0.16 * h;
+      offX = -flip * lunge * 0.12 * h;
+      roll = -flip * lunge * 0.20;
+      scX = 1 + lunge * 0.10;
+      scY = 1 + lunge * 0.04;
+    }
+
+    /* ── 피격 반동 ── */
+    if (this.hitT > 0) {
+      this.hitT = Math.max(0, this.hitT - dt);
+      const k = Math.sin((1 - this.hitT / 0.26) * Math.PI);
+      offX += flip * k * 0.13 * h;
+      roll += k * 0.12;
+      scX += k * 0.04;
+    }
+
+    /* ── 사망: 옆으로 쓰러지며 주저앉음 ── */
+    if (this.deathT >= 0) {
+      this.deathT += dt;
+      const p = clamp(this.deathT / 0.8, 0, 1);
+      roll += p * 1.3;
+      offY -= p * 0.16 * h;
+      scY *= 1 - p * 0.22;
+    }
+
+    this.mesh.position.set(offX, offY, 0);
+    this.mesh.rotation.z = roll;
+    this.mesh.scale.set(flip * scX, scY, 1);
 
     /* 빌보드 (Y축만 회전 → 항상 수직) */
     const dx = camPos.x - this.pos.x, dz = camPos.z - this.pos.z;
@@ -189,6 +273,10 @@ class Actor {
 
     /* 그림자 / 오라 숨쉬기 */
     const pulse = 0.5 + Math.sin(t * 2.4 + this.bob) * 0.5;
+    /* 그림자는 바운스에 맞춰 살짝 줄었다 커진다 */
+    const shr = 1 - clamp(offY, 0, 0.4) * 0.55;
+    this.shadow.scale.set(shr, shr, 1);
+    this.shadowMat.opacity = 0.6 * this.fade * (0.8 + 0.2 * shr);
     if (this.auraMat.opacity > 0.01) {
       this.auraMat.opacity = (this.auraBase || 0.3) * (0.55 + pulse * 0.45);
       this.aura.rotation.z += dt * 0.35;

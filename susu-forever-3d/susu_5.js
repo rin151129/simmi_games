@@ -106,7 +106,7 @@ function renderBuffs() {
     if (b.t <= 0) continue;
     const d = document.createElement('div');
     d.className = 'buff';
-    d.innerHTML = `<span>${b.icon}</span><span class="bt">${Math.ceil(b.t)}</span>`;
+    d.innerHTML = `<span>${b.icon}</span><span class="bt">${b.t > 9000 ? '∞' : Math.ceil(b.t)}</span>`;
     d.title = b.name;
     box.appendChild(d);
   }
@@ -130,24 +130,75 @@ const ICONS = {
   exp: '<svg viewBox="0 0 48 48"><g fill="none" stroke="#c9a6ff" stroke-width="2.2"><path d="M24 8l4 10 10 1-8 7 2 11-8-6-8 6 2-11-8-7 10-1z" fill="rgba(150,90,220,.3)"/></g></svg>'
 };
 
+const SLOT_DESC = {
+  attack: '무기를 휘둘러 대상(없으면 가장 가까운 적)을 공격합니다.',
+  potion: '생명력 45% · 마나 30%를 즉시 회복합니다.',
+  bag: '장비 8부위와 가방을 확인하고 장착을 바꿉니다.',
+  map: '세계 지도를 열어 지역과 내 위치를 확인합니다.'
+};
+
+function slotTipHtml(name, desc, extra) {
+  return `<b>${name}</b><br><span style="color:#d8cba8">${desc || ''}</span>` +
+    (extra ? `<br><span style="color:#8fc7ff">${extra}</span>` : '');
+}
+
+/* 액션바 슬롯용 말풍선 — 마우스 올리거나 길게 누르면 나온다 */
+function showSlotTip(el, html) {
+  const t = $('itemTooltip');
+  if (!t) return;
+  t.innerHTML = html;
+  t.classList.remove('hidden');
+  t.classList.add('show');
+  const r = el.getBoundingClientRect();
+  const w = Math.min(260, window.innerWidth - 16);
+  let x = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8));
+  let y = r.top - 96;
+  if (y < 8) y = r.bottom + 10;
+  t.style.left = x + 'px';
+  t.style.top = y + 'px';
+}
+
+function bindSlotTip(b, html) {
+  let lpTimer = null, lpFired = false;
+  b.addEventListener('mouseenter', () => showSlotTip(b, html));
+  b.addEventListener('mouseleave', hideTooltip);
+  b.addEventListener('touchstart', (ev) => {
+    lpFired = false;
+    lpTimer = setTimeout(() => { lpFired = true; showSlotTip(b, html); }, 380);
+  }, { passive: true });
+  const end = () => {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    if (lpFired) setTimeout(hideTooltip, 2200);
+  };
+  b.addEventListener('touchend', end);
+  b.addEventListener('touchcancel', end);
+  b.dataset.lp = '0';
+  return () => lpFired;
+}
+
 function buildActionBar() {
   const C = CLASSES[state.cls];
   const bar = $('actionBar');
   bar.innerHTML = '';
   const slots = [
-    { id: 'attack', name: '기본 공격', key: 'F', icon: 'sword' },
-    ...C.skills.map((s, i) => ({ id: s.id, name: s.name, key: String(i + 1), icon: s.icon })),
+    { id: 'attack', name: '기본 공격', key: 'F', icon: 'sword', cls: 'atk' },
+    ...C.skills.map((s, i) => ({ id: s.id, name: s.name, key: String(i + 1), icon: s.icon, desc: s.desc, mana: s.mana, cd: s.cd })),
     { id: 'potion', name: '물약', key: 'Q', icon: 'potion' },
     { id: 'bag', name: '장비', key: 'C', icon: 'bag' },
     { id: 'map', name: '지도', key: 'M', icon: 'map' }
   ];
   slots.forEach(s => {
     const b = document.createElement('button');
-    b.className = 'slot';
+    b.className = 'slot' + (s.cls ? ' ' + s.cls : '');
     b.dataset.id = s.id;
+    b.setAttribute('aria-label', s.name);
     b.innerHTML = `<span class="key">${s.key}</span>${ICONS[s.icon] || ''}<span class="cd"></span><span class="cdtxt"></span><span class="nm">${s.name}</span>${s.id === 'potion' ? '<span class="count"></span>' : ''}`;
+    const extra = s.mana !== undefined ? `마나 ${s.mana} · 재사용 ${s.cd}초` : '';
+    const hp = slotTipHtml(s.name, s.desc || SLOT_DESC[s.id], extra);
+    const wasLongPress = bindSlotTip(b, hp);
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
+      if (wasLongPress()) { hideTooltip(); return; }
       onSlotClick(s.id);
     });
     bar.appendChild(b);
@@ -210,6 +261,13 @@ function updateCooldowns() {
   });
   const pot = bar.querySelector('.slot[data-id="potion"]');
   if (pot) pot.classList.toggle('disabled', state.potions <= 0);
+  /* 큰 공격 버튼 쿨다운 */
+  const ba = $('btnAttack');
+  if (ba && player) {
+    const ap = clamp(player.atkCd / (state.cls === 'warrior' ? 1.15 : 1.35), 0, 1);
+    ba.style.setProperty('--p', (ap * 100) + '%');
+    ba.classList.toggle('cooling', ap > 0.02);
+  }
 }
 
 /* ---------- 퀘스트 ---------- */

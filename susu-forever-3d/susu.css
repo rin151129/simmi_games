@@ -8,13 +8,14 @@
   --mobhp-a:#d8433c; --mobhp-b:#7d1512;
   --ui:clamp(11px,1.05vw,13px);
 }
-html,body{margin:0;height:100%;overflow:hidden;background:#05070b;color:var(--ink);
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#05070b;color:var(--ink);
+  overscroll-behavior:none;
   font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",system-ui,sans-serif;
   -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;user-select:none}
 button{font-family:inherit;color:inherit;cursor:pointer}
 .hidden{display:none!important}
 
-#stage{position:fixed;inset:0}
+#stage{position:fixed;inset:0;width:100dvw;height:100dvh}
 #scene{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #scene:active{cursor:grabbing}
 #vignette{position:fixed;inset:0;pointer-events:none;
@@ -28,6 +29,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 body.playing #hud,body.playing #dmgLayer,body.playing #plateLayer{opacity:1}
 body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:20;font-size:var(--ui);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.7)}
 #hud button{pointer-events:auto}
 #dmgLayer,#plateLayer{position:fixed;inset:0;pointer-events:none;z-index:14;overflow:hidden}
@@ -104,6 +106,8 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
 #hudTopRight{position:absolute;top:12px;right:312px;display:flex;gap:6px}
 .icon-btn{width:24px;height:24px;border-radius:50%;font-size:12px;display:grid;place-items:center;color:#e8d6a8;
   background:radial-gradient(circle at 35% 30%,#3a2c16,#120d07 70%);border:1px solid #5c4823}
+.icon-btn:hover{color:#fff6d6;border-color:var(--gold)}
+.icon-btn.on{color:#ffe9a8;border-color:#d8b060;box-shadow:0 0 8px rgba(255,205,110,.5)}
 
 /* --- quest tracker --- */
 #questTracker{width:100%;margin-top:4px;padding:0 2px}
@@ -136,7 +140,7 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
 @keyframes toastOut{to{opacity:0;transform:translateY(-8px)}}
 
 #actionBarWrap{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;
-  padding:7px 16px;border-radius:6px 6px 0 0;
+  padding:8px 16px 12px;border-radius:6px 6px 0 0;
   background:
     radial-gradient(140px 26px at 50% 0%,rgba(170,135,70,.18),transparent 70%),
     linear-gradient(180deg,#2b2317,#171009 55%,#0c0906);
@@ -337,10 +341,14 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
   .quest{font-size:9.5px;padding:2px 5px 2px 17px;line-height:1.35}
   .quest .q-ic{width:8px;height:8px;left:4px;top:4px}
   #questList{max-height:26vh}
-  .slot{width:42px;height:42px}
-  .slot .nm{display:none}
+  .slot{width:52px;height:52px}
+  .slot svg{inset:4px 4px 15px;width:calc(100% - 8px);height:calc(100% - 19px)}
+  .slot .nm{display:block;font-size:9px;line-height:13px;bottom:0;height:13px;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.9));
+    color:#ffe6ae;font-weight:700;letter-spacing:-.02em}
+  .slot .cdtxt{font-size:13px;padding-bottom:11px}
   #actionBarWrap{padding:5px 8px;gap:2px}
   #actionBar{gap:3px}
+  body.touch .slot.atk{display:none}
   #toasts{margin-bottom:4px}
   .toast{font-size:10.5px;padding:2px 9px}
   #joystick{width:104px;height:104px;left:12px;bottom:96px}
@@ -365,8 +373,76 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
 }
 @media (max-height:520px){
   #questTracker{display:none}
-  #joystick{width:88px;height:88px;bottom:78px}
-  .slot{width:38px;height:38px}
+}
+
+/* ============ 모바일 가로모드 (전체화면) ============ */
+@media (max-height:540px) and (orientation:landscape){
+  #unitFrames{top:6px;left:6px;gap:4px}
+  .unitframe{width:198px;min-height:50px;padding:4px 6px 4px 40px}
+  .unitframe.target{width:174px;min-height:44px;padding-left:34px}
+  .portrait{width:34px;height:34px}
+  .portrait.small{width:28px;height:28px}
+  .portrait .lvl{min-width:15px;height:15px;font-size:9px}
+  .uf-name-row #playerName,.uf-name-row #targetName{font-size:10.5px}
+  .uf-name-row{padding:0 2px}
+  .uf-class{font-size:8px}
+  .bar{height:11px}.bar.mp{height:9px}.bar-txt{font-size:8px}
+  #buffRow .buff{width:18px;height:18px;font-size:9px}
+  #rightPanel{top:6px;right:6px;width:96px;gap:2px}
+  .mm-bezel{width:82px;height:82px;padding:4px}
+  .mm-info{display:none}
+  .mm-zone{display:none}
+  .mm-buttons{left:-34px;top:24px;gap:3px}
+  .mm-btn{width:30px;height:17px;font-size:8px}
+  #questTracker{display:none}
+  #hudTopRight{left:auto;right:104px;top:4px;flex-direction:column;gap:6px}
+  .icon-btn{width:24px;height:24px;font-size:12px}
+  #joystick{width:88px;height:88px;left:10px;bottom:72px}
+  #joyKnob{width:36px;height:36px;margin:-18px 0 0 -18px}
+  #touchHint{display:none}
+  .slot{width:48px;height:48px}
+  .slot svg{inset:4px 4px 14px;height:calc(100% - 18px)}
+  .slot .nm{display:block;font-size:9px;line-height:12px;height:12px;bottom:0;color:#ffe6ae;font-weight:700}
+  .slot .cdtxt{font-size:12px;padding-bottom:10px}
+  body.touch .slot.atk{display:none}
+  #actionBarWrap{padding:4px 10px;border-radius:5px 5px 0 0}
+  #actionBar{gap:3px}
+  #toasts{width:min(440px,58vw);margin-bottom:2px}
+  .toast{font-size:10px;padding:2px 8px}
+  #xpBar{height:5px}
+  #xpTxt{top:-13px;font-size:8px}
+  #zoneBanner{top:34%}
+  #zbTitle{font-size:26px}
+  #atkPad{right:12px;bottom:14px}
+  #btnAttack{width:78px;height:78px}
+  #btnAttack .ab-ico{font-size:27px}
+  #btnAttack .ab-lbl{font-size:11px}
+  .panel{top:50%;max-height:92vh}
+  /* 가로모드 시작 화면 압축 */
+  #startScreen{overflow-y:auto}
+  .start-inner{width:min(880px,96vw);padding:8px 0;margin:auto}
+  .brand-kicker{font-size:9px;letter-spacing:.3em}
+  .brand h1{font-size:30px;margin:2px 0 2px}
+  .brand-sub{font-size:10px}
+  .class-cards{gap:8px;margin:10px 0 8px;flex-wrap:nowrap}
+  .ccard{width:calc(33.33% - 6px);padding-bottom:6px}
+  .cportrait{height:92px;object-position:50% 16%}
+  .cname{font-size:13px;margin:4px 0 1px;letter-spacing:.1em}
+  .cdesc{display:none}
+  .cstat{font-size:8px;margin-top:2px;gap:5px}
+  .name-field{font-size:8.5px}
+  .name-field input{width:136px;padding:6px 8px;font-size:12px}
+  .btn-start,.btn-resume{padding:7px 16px;font-size:12px}
+  .start-row{gap:6px;margin-top:2px}
+  .start-foot{margin-top:7px;font-size:8.5px}
+}
+@media (max-height:420px) and (orientation:landscape){
+  #atkPad{right:8px;bottom:10px}
+  #btnAttack{width:68px;height:68px}
+  #btnAttack .ab-ico{font-size:23px}
+  #btnAttack .ab-lbl{font-size:10px;letter-spacing:.08em}
+  .slot{width:44px;height:44px}
+  #joystick{width:80px;height:80px;bottom:64px}
 }
 
 /* ============ 캐릭터 · 8부위 장비 창 ============ */
@@ -423,4 +499,38 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
   .char-stats{font-size:9px;line-height:1.5}
   .bag-grid{grid-template-columns:repeat(4,1fr);gap:4px;padding:7px 8px}
   .bag-item .bi-name{font-size:8px}
+}
+
+/* ============ 큰 공격 버튼 (터치) ============ */
+#atkPad{position:absolute;right:14px;bottom:104px;z-index:23;pointer-events:none}
+#btnAttack{position:relative;width:86px;height:86px;border-radius:50%;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 36% 26%,#a0391f,#6a1b0c 52%,#2c0804 100%);
+  border:2px solid var(--gold);pointer-events:auto;overflow:hidden;touch-action:manipulation;
+  box-shadow:0 0 0 3px rgba(18,10,4,.85),0 0 20px rgba(255,120,50,.45),
+             inset 0 2px 8px rgba(255,210,140,.35),inset 0 -6px 14px rgba(0,0,0,.7);
+  transition:transform .07s ease-out,box-shadow .15s}
+#btnAttack:active{transform:scale(.93);box-shadow:0 0 0 3px rgba(18,10,4,.85),0 0 26px rgba(255,150,60,.75),inset 0 2px 8px rgba(255,220,150,.5)}
+#btnAttack .ab-ico{font-size:30px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
+#btnAttack .ab-lbl{font-size:12px;font-weight:900;letter-spacing:.14em;color:#ffeec2;margin-top:1px;
+  text-shadow:0 1px 3px #000,0 0 8px rgba(255,140,60,.7)}
+#btnAttack .ab-cd{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(rgba(4,6,12,.72) var(--p,0%),rgba(4,6,12,0) 0)}
+#btnAttack.cooling{filter:saturate(.65) brightness(.82)}
+#btnAttack::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;
+  border:2px solid rgba(255,200,110,.28);animation:atkPulse 2.2s ease-in-out infinite}
+@keyframes atkPulse{0%,100%{opacity:.18;transform:scale(.97)}50%{opacity:.8;transform:scale(1.05)}}
+
+/* 가로모드에서 기본 규칙보다 우선하는 버튼 크기 */
+@media (max-height:540px) and (orientation:landscape){
+  #atkPad{right:12px;bottom:14px}
+  #btnAttack{width:78px;height:78px}
+  #btnAttack .ab-ico{font-size:27px}
+  #btnAttack .ab-lbl{font-size:11px}
+}
+@media (max-height:420px) and (orientation:landscape){
+  #atkPad{right:8px;bottom:10px}
+  #btnAttack{width:68px;height:68px}
+  #btnAttack .ab-ico{font-size:23px}
+  #btnAttack .ab-lbl{font-size:10px;letter-spacing:.08em}
 }

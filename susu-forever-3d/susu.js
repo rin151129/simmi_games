@@ -68,9 +68,12 @@ const CLASSES = {
     skin: 0xd9ab88, hair: 0x3a2418, cloth: 0x7d1f1a, cloth2: 0x2c2320, metal: 0xb9b3a6, cloak: 0x6d1a16,
     blurb: '대검과 방패 · 강인한 근접전',
     skills: [
-      { id: 'whirl', name: '회전베기', key: '1', cd: 7, mana: 16, range: 4.6, icon: 'whirl' },
-      { id: 'charge', name: '돌진', key: '2', cd: 12, mana: 12, range: 14, icon: 'charge' },
-      { id: 'shout', name: '전투의 함성', key: '3', cd: 20, mana: 22, range: 9, icon: 'shout' }
+      { id: 'whirl', name: '회전베기', key: '1', cd: 7, mana: 16, range: 4.6, icon: 'whirl',
+        desc: '검을 크게 휘둘러 주변 5m의 적을 한 번에 베어냅니다. (피해 165%)' },
+      { id: 'charge', name: '돌진', key: '2', cd: 12, mana: 12, range: 14, icon: 'charge',
+        desc: '대상에게 순식간에 돌진해 강타합니다. (피해 215% · 1.3초 기절)' },
+      { id: 'shout', name: '전투의 함성', key: '3', cd: 20, mana: 22, range: 9, icon: 'shout',
+        desc: '12초간 내 공격력 25% 상승, 주변 적에게 80% 피해를 줍니다.' }
     ]
   },
   mage: {
@@ -79,9 +82,12 @@ const CLASSES = {
     skin: 0xe3bb9a, hair: 0xe8e2d2, cloth: 0x2f2b6e, cloth2: 0x1b1a3a, metal: 0x6d78c8, cloak: 0x241f52,
     blurb: '수정 지팡이 · 광역 화염과 냉기',
     skills: [
-      { id: 'fireball', name: '화염구', key: '1', cd: 3.5, mana: 20, range: 26, icon: 'fire' },
-      { id: 'frost', name: '얼음화살', key: '2', cd: 2.2, mana: 12, range: 26, icon: 'frost' },
-      { id: 'meteor', name: '유성 낙하', key: '3', cd: 16, mana: 38, range: 24, icon: 'meteor' }
+      { id: 'fireball', name: '화염구', key: '1', cd: 3.5, mana: 20, range: 26, icon: 'fire',
+        desc: '불덩이를 날려 맞은 적과 주변 4m에 폭발 피해를 줍니다. (피해 240%)' },
+      { id: 'frost', name: '얼음화살', key: '2', cd: 2.2, mana: 12, range: 26, icon: 'frost',
+        desc: '얼음 화살을 쏘아 175% 피해, 3초간 이동 속도를 55% 늦춥니다.' },
+      { id: 'meteor', name: '유성 낙하', key: '3', cd: 16, mana: 38, range: 24, icon: 'meteor',
+        desc: '하늘에서 유성을 떨어뜨려 반경 7m에 380% 광역 피해를 줍니다.' }
     ]
   },
   hunter: {
@@ -90,9 +96,12 @@ const CLASSES = {
     skin: 0xd7a67e, hair: 0x2a1c12, cloth: 0x35502c, cloth2: 0x3a2a1c, metal: 0x8a7a55, cloak: 0x2d3d24,
     blurb: '장궁과 덫 · 빠른 연사',
     skills: [
-      { id: 'multi', name: '연속 사격', key: '1', cd: 4, mana: 14, range: 30, icon: 'multi' },
-      { id: 'trap', name: '가시 덫', key: '2', cd: 10, mana: 16, range: 6, icon: 'trap' },
-      { id: 'volley', name: '화살 폭우', key: '3', cd: 17, mana: 30, range: 26, icon: 'volley' }
+      { id: 'multi', name: '연속 사격', key: '1', cd: 4, mana: 14, range: 30, icon: 'multi',
+        desc: '화살 3발을 빠르게 연사해 각각 105% 피해를 줍니다.' },
+      { id: 'trap', name: '가시 덫', key: '2', cd: 10, mana: 16, range: 6, icon: 'trap',
+        desc: '발밑에 가시 덫을 설치합니다. 밟은 적은 150% 피해 · 2.5초 속박.' },
+      { id: 'volley', name: '화살 폭우', key: '3', cd: 17, mana: 30, range: 26, icon: 'volley',
+        desc: '지정 지역에 화살비를 내려 4초간 광역 피해를 줍니다.' }
     ]
   }
 };
@@ -393,6 +402,177 @@ function makeRuneTexture(kind) {
 }
 const RUNE_TEX = { arcane: makeRuneTexture('arcane'), fire: makeRuneTexture('fire'), frost: makeRuneTexture('frost'), holy: makeRuneTexture('holy') };
 
+/* ---------- 환경(배경) 텍스처 · 교차 빌보드 ---------- */
+const ENV_TEX = {};
+const ENV_SWAY = [];
+const ENV_MATS = [];
+const PLANE_UP = new T.PlaneGeometry(1, 1);
+PLANE_UP.translate(0, 0.5, 0);    /* 바닥이 원점 */
+let mountainMat = null;
+const BEAMS = [];
+const HAZES = [];
+
+function loadEnvTextures(done) {
+  const loader = new T.TextureLoader();
+  const imgs = ['env_pine', 'env_maple', 'env_broadleaf', 'env_fern', 'env_grass', 'env_mountains'];
+  const tiles = ['tex_grass', 'tex_dirt', 'tex_rock'];
+  let left = imgs.length + tiles.length;
+  const fin = () => { left--; if (left <= 0 && done) done(); };
+  imgs.forEach(k => loader.load('sprites/' + k + '.png', tex => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+    tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.magFilter = T.LinearFilter;
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    ENV_TEX[k] = tex; fin();
+  }, undefined, () => fin()));
+  tiles.forEach(k => loader.load('sprites/' + k + '.jpg', tex => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    ENV_TEX[k] = tex; fin();
+  }, undefined, () => fin()));
+}
+
+/* 바람에 살짝 흔들리는 버텍스 셰이더 */
+function addWindSway(mat, amp) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = { value: 0 };
+    sh.uniforms.uSway = { value: amp === undefined ? 1 : amp };
+    sh.vertexShader = 'uniform float uTime;\nuniform float uSway;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+      {
+        vec3 iOff = vec3(0.0);
+        #ifdef USE_INSTANCING
+          iOff = instanceMatrix[3].xyz;
+        #endif
+        float hgt = max(position.y, 0.0);
+        float w1 = sin(uTime * 1.15 + iOff.x * 0.29 + iOff.z * 0.21);
+        float w2 = sin(uTime * 2.35 + iOff.z * 0.37 + iOff.x * 0.13 + 1.7);
+        float k = uSway * hgt * hgt * 0.06;
+        transformed.x += (w1 * 0.72 + w2 * 0.28) * k;
+        transformed.z += (w2 * 0.62 - w1 * 0.38) * k * 0.7;
+      }`);
+    mat.userData.shader = sh;
+  };
+  mat.customProgramCacheKey = () => 'susuEnvSway';
+  ENV_SWAY.push(mat);
+  return mat;
+}
+
+function envMat(key, opt) {
+  opt = opt || {};
+  const tex = ENV_TEX[key] || null;
+  const at = opt.alphaTest === undefined ? 0.45 : opt.alphaTest;
+  const mat = new T.MeshStandardMaterial({
+    map: tex, alphaTest: at, side: T.DoubleSide,
+    roughness: opt.rough === undefined ? 0.95 : opt.rough, metalness: 0,
+    color: opt.color === undefined ? 0xffffff : opt.color, transparent: false
+  });
+  if (tex) {
+    mat.customDepthMaterial = new T.MeshDepthMaterial({
+      depthPacking: T.RGBADepthPacking, map: tex, alphaTest: at + 0.05, side: T.DoubleSide
+    });
+  }
+  if (opt.sway !== 0) addWindSway(mat, opt.sway);
+  ENV_MATS.push(mat);
+  return mat;
+}
+
+/* 같은 나무/수풀을 90도 교차한 두 장으로 세워 입체감을 준다 */
+function billboardField(key, spots, opt) {
+  opt = opt || {};
+  if (!spots.length) return;
+  const mat = envMat(key, opt);
+  const n = spots.length;
+  const imA = new T.InstancedMesh(PLANE_UP, mat, n);
+  const imB = new T.InstancedMesh(PLANE_UP, mat, n);
+  imA.frustumCulled = false; imB.frustumCulled = false;
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+  const v = new T.Vector3(), sc = new T.Vector3();
+  const h0 = opt.h0 === undefined ? 2 : opt.h0, h1 = opt.h1 === undefined ? h0 * 1.3 : opt.h1;
+  const aspect = opt.aspect === undefined ? 0.7 : opt.aspect;
+  for (let i = 0; i < n; i++) {
+    const p = spots[i];
+    const x = p[0], z = p[1];
+    const y = p[2] === undefined ? terrainHeight(x, z) : p[2];
+    const h = h0 + Math.random() * Math.max(0.001, h1 - h0);
+    const w = h * aspect * (0.9 + Math.random() * 0.22);
+    const rot = p[3] === undefined ? Math.random() * TAU : p[3];
+    e.set(0, rot, 0); q.setFromEuler(e);
+    v.set(x, y - 0.06, z); sc.set(w, h, 1);
+    m4.compose(v, q, sc); imA.setMatrixAt(i, m4);
+    e.set(0, rot + Math.PI / 2, 0); q.setFromEuler(e);
+    m4.compose(v, q, sc); imB.setMatrixAt(i, m4);
+    if (opt.tintFn) {
+      const c = opt.tintFn(x, z, i);
+      if (c) { imA.setColorAt(i, c); imB.setColorAt(i, c); }
+    }
+  }
+  imA.castShadow = imB.castShadow = opt.shadow !== false;
+  imA.receiveShadow = imB.receiveShadow = true;
+  scene.add(imA); scene.add(imB);
+}
+
+/* 햇살 빛줄기 텍스처 */
+function makeBeamTexture() {
+  const W = 128, H = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, 'rgba(255,246,214,0.85)');
+  grd.addColorStop(0.35, 'rgba(255,232,180,0.30)');
+  grd.addColorStop(1, 'rgba(255,214,150,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  const img = g.getImageData(0, 0, W, H);
+  const d = img.data;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const t = x / (W - 1);
+      const f = Math.pow(Math.sin(Math.PI * t), 1.6);
+      d[(y * W + x) * 4 + 3] *= f;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+/* 따뜻한 아침 빛줄기 · 원경 안개 */
+function buildAtmosphere() {
+  const beamTex = makeBeamTexture();
+  const sunAz = Math.atan2(0.72, 0.55);
+  for (let i = 0; i < 8; i++) {
+    const a = sunAz + wr(-0.55, 0.55);
+    const r = wr(105, 215);
+    const mat = new T.SpriteMaterial({
+      map: beamTex, color: 0xffe9bc, transparent: true, opacity: wr(0.05, 0.12),
+      blending: T.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const sp = new T.Sprite(mat);
+    sp.position.set(Math.cos(a) * r, wr(52, 92), Math.sin(a) * r);
+    sp.scale.set(wr(24, 58), wr(120, 210), 1);
+    sp.userData.ph = wr(0, TAU);
+    sp.userData.baseOp = mat.opacity;
+    scene.add(sp); BEAMS.push(sp);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = sunAz + wr(-0.9, 0.9);
+    const r = wr(150, 250);
+    const mat = new T.SpriteMaterial({
+      map: GLOW_TEX, color: 0xffdcae, transparent: true, opacity: 0.10,
+      blending: T.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const sp = new T.Sprite(mat);
+    sp.position.set(Math.cos(a) * r, wr(10, 34), Math.sin(a) * r);
+    sp.scale.setScalar(wr(120, 240));
+    sp.userData.ph = wr(0, TAU);
+    sp.userData.baseOp = mat.opacity;
+    scene.add(sp); HAZES.push(sp);
+  }
+}
+
 /* ---------- 지오메트리 병합 ---------- */
 function paintGeo(geo, color, jitter = 0.05) {
   const n = geo.attributes.position.count;
@@ -474,7 +654,7 @@ function initLights() {
   ambLight = new T.AmbientLight(0x94a8bc, 0.25);
   scene.add(ambLight);
 
-  sun = new T.DirectionalLight(0xfff2d6, 2.4);
+  sun = new T.DirectionalLight(0xfff0d2, 2.4);
   sun.position.set(48, 78, 40);
   sun.castShadow = true;
   const mobile = isMobile();
@@ -497,9 +677,11 @@ function buildTerrain() {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const c = new T.Color();
-  const grass0 = new T.Color(0x6a8a3a), grass0b = new T.Color(0x87973f), grass1 = new T.Color(0x4a5238);
-  const grass2 = new T.Color(0x3a2a24), rock = new T.Color(0x6f6a5e), dirt = new T.Color(0x6b543a);
-  const ash = new T.Color(0x2e2420);
+  /* 잔디 텍스처에 곱해지는 지역별 색조(밝게 유지) */
+  const tintGrassA = new T.Color(0xf6f8ea), tintGrassB = new T.Color(0xd8dc9a);
+  const tintRuin = new T.Color(0x6c626e), tintRuinB = new T.Color(0x433c48);
+  const tintAsh = new T.Color(0x5c3630), tintLava = new T.Color(0x7c3a24);
+  const tintRock = new T.Color(0xb8b4ac), tintDirt = new T.Color(0xd8b78e);
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -511,49 +693,52 @@ function buildTerrain() {
     const n2 = fbm(x * 0.21, z * 0.21, 2);
 
     if (zn === 0) {
-      c.copy(grass0).lerp(grass0b, clamp(n1 * 1.4 - 0.2, 0, 1));
-      c.offsetHSL(0, 0, (n2 - 0.5) * 0.1);
+      c.copy(tintGrassA).lerp(tintGrassB, clamp(n1 * 1.4 - 0.2, 0, 1));
+      c.offsetHSL(0, 0, (n2 - 0.5) * 0.10);
     } else if (zn === 1) {
-      c.copy(grass1).lerp(ash, clamp(n1 * 1.2 - 0.15, 0, 1) * 0.8);
-      c.offsetHSL(0.02, 0.05, (n2 - 0.5) * 0.08);
+      c.copy(tintRuin).lerp(tintRuinB, clamp(n1 * 1.2 - 0.15, 0, 1) * 0.8);
+      c.offsetHSL(0, -0.05, (n2 - 0.5) * 0.08);
     } else {
-      c.copy(ash).lerp(new T.Color(0x6a3324), clamp(n1 * 1.3 - 0.3, 0, 1) * 0.8);
-      c.offsetHSL(0, 0.05, (n2 - 0.5) * 0.06);
+      c.copy(tintAsh).lerp(tintLava, clamp(n1 * 1.3 - 0.3, 0, 1) * 0.8);
+      c.offsetHSL(0, 0.06, (n2 - 0.5) * 0.06);
     }
     /* 경사면 바위 */
     const hx = terrainHeight(x + 1.6, z) - h, hz = terrainHeight(x, z + 1.6) - h;
     const slope = Math.min(1, Math.hypot(hx, hz) / 2.3);
-    if (slope > 0.22) c.lerp(zn === 2 ? new T.Color(0x4a3430) : rock, smoothstep(0.22, 0.8, slope) * 0.85);
-    /* 산책로 */
+    if (slope > 0.22) c.lerp(tintRock, smoothstep(0.22, 0.8, slope) * 0.85);
+    /* 산책로 주변 흙색 */
     if (p.dist < 5.6) {
       const t = smoothstep(5.6, 3.4, p.dist);
-      c.lerp(zn === 2 ? new T.Color(0x3c2a24) : dirt, t * 0.92);
+      c.lerp(tintDirt, t * 0.85);
     }
-    /* 물기 / 이끼 */
     c.offsetHSL(0, 0, (n2 - 0.5) * 0.03);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new T.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 });
+  const gTex = ENV_TEX.tex_grass || null;
+  if (gTex) { gTex.wrapS = gTex.wrapT = T.MirroredRepeatWrapping; gTex.repeat.set(150, 150); }
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, map: gTex, roughness: 0.97, metalness: 0.0 });
   terrainMesh = new T.Mesh(geo, mat);
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  /* 먼 산맥 */
-  const mgeos = [];
-  for (let i = 0; i < 34; i++) {
-    const a = i / 34 * TAU + wr(-0.05, 0.05);
-    const r = wr(255, 320);
-    const hgt = wr(38, 96);
-    const g = new T.ConeGeometry(wr(28, 62), hgt, 7, 1);
-    paintGeo(g, i % 3 === 0 ? 0x4a5364 : 0x556275, 0.06);
-    xform(g, [Math.cos(a) * r, hgt / 2 - 14, Math.sin(a) * r], [0, wr(0, TAU), 0]);
-    mgeos.push(g);
+  /* 먼 산맥 — 그려진 파노라마 실루엣 링 */
+  const mTex = ENV_TEX.env_mountains || null;
+  if (mTex) {
+    mTex.wrapS = T.RepeatWrapping; mTex.wrapT = T.ClampToEdgeWrapping;
+    mTex.repeat.set(4, 1);
   }
-  const mm = new T.Mesh(mergeGeos(mgeos), new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
-  mm.frustumCulled = false;
-  scene.add(mm);
+  mountainMat = new T.MeshBasicMaterial({
+    map: mTex, transparent: true, alphaTest: 0.5, side: T.BackSide,
+    depthWrite: false, fog: false, color: 0xd6e2ee
+  });
+  const mGeo = new T.CylinderGeometry(470, 470, 84, 96, 1, true);
+  const mMesh = new T.Mesh(mGeo, mountainMat);
+  mMesh.position.y = 29;
+  mMesh.renderOrder = -1;
+  mMesh.frustumCulled = false;
+  scene.add(mMesh);
 }
 
 /* ---------- 돌길 리본 ---------- */
@@ -561,7 +746,7 @@ function buildPath() {
   const geos = [];
   const W = 3.5;
   const N = PATH_LEN;
-  const posArr = [], colArr = [], idxArr = [];
+  const posArr = [], colArr = [], idxArr = [], uvArr = [];
   const cols = [];
   for (let i = 0; i < N; i++) {
     const p = PATH_SAMPLES[i];
@@ -577,9 +762,10 @@ function buildPath() {
       const x = p.x + nx * off, z = p.z + nz * off;
       posArr.push(x, terrainHeight(x, z) + 0.055 + (1 - Math.abs(k - 1)) * 0.02, z);
       const n = fbm(x * 0.5, z * 0.5, 2);
-      const base = zn === 0 ? [0.46, 0.38, 0.27] : zn === 1 ? [0.34, 0.31, 0.27] : [0.28, 0.19, 0.16];
-      const j = 0.78 + n * 0.5;
+      const base = zn === 0 ? [1.0, 0.90, 0.74] : zn === 1 ? [0.80, 0.78, 0.74] : [0.74, 0.52, 0.42];
+      const j = 0.86 + n * 0.28;
       colArr.push(base[0] * j, base[1] * j, base[2] * j);
+      uvArr.push(k / 2, i * 0.34);
     }
     if (i < N - 1) {
       const a = i * 3, b = (i + 1) * 3;
@@ -592,23 +778,27 @@ function buildPath() {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(posArr, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colArr, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uvArr, 2));
   geo.setIndex(idxArr);
   geo.computeVertexNormals();
-  pathMesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const dTex = ENV_TEX.tex_dirt || null;
+  if (dTex) { dTex.wrapS = dTex.wrapT = T.MirroredRepeatWrapping; dTex.repeat.set(1, 1); }
+  pathMesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, map: dTex, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1 }));
   pathMesh.receiveShadow = true;
   scene.add(pathMesh);
 
   /* 길 위 판석 */
-  const slabGeo = new T.BoxGeometry(0.92, 0.08, 0.72);
-  paintGeo(slabGeo, 0x7f7260, 0.16);
-  const slabMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const slabGeo = new T.BoxGeometry(0.92, 0.06, 0.72);
+  paintGeo(slabGeo, 0xefe6d6, 0.10);
+  const rTex = ENV_TEX.tex_rock || null;
+  const slabMat = new T.MeshStandardMaterial({ vertexColors: true, map: rTex, roughness: 0.95 });
   const slabM = [];
   for (let i = 0; i < 300; i++) {
     const p = PATH_SAMPLES[Math.floor(wr(0, PATH_LEN - 1))];
     const ox = wr(-2.6, 2.6), oz = wr(-1.4, 1.4);
     const x = p.x + ox, z = p.z + oz;
     const m = new T.Matrix4();
-    m.compose(new T.Vector3(x, terrainHeight(x, z) + 0.06, z), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)), new T.Vector3(wr(0.6, 1.3), 1, wr(0.6, 1.2)));
+    m.compose(new T.Vector3(x, terrainHeight(x, z) + 0.02, z), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)), new T.Vector3(wr(0.6, 1.1), 1, wr(0.6, 1.05)));
     slabM.push(m);
   }
   const imSlab = new T.InstancedMesh(slabGeo, slabMat, slabM.length);
@@ -655,10 +845,24 @@ function scatterPositions(count, zoneId, minPathDist, avoid) {
   return out;
 }
 
+function makeRockGeo(seed) {
+  const g = new T.IcosahedronGeometry(1, 2);
+  const pos = g.attributes.position;
+  const v = new T.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = (fbm(v.x * 1.7 + seed, v.z * 1.7 + seed * 0.7, 3) - 0.5) * 0.6
+            + (fbm(v.y * 2.4 + seed, v.x * 2.4 + seed, 2) - 0.5) * 0.32;
+    const s = 1 + n;
+    pos.setXYZ(i, v.x * s, v.y * s * 0.82, v.z * s);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 function buildForest() {
-  /* 소나무 */
-  const pinePos = scatterPositions(165, 0, 7, [[CFG.spawn.x, CFG.spawn.z, 12], [8, -60, 10]]);
-  /* 길을 따라 이어지는 소나무 숲 (사진 속 구도) */
+  /* ── 소나무 숲 (일러스트 교차 카드) ── */
+  const pinePos = scatterPositions(150, 0, 7, [[CFG.spawn.x, CFG.spawn.z, 12], [8, -60, 10]]);
   for (let i = 3; i < PATH_LEN - 4; i += 5) {
     const p = PATH_SAMPLES[i];
     if (zoneAt(p.x, p.z) > 0) continue;
@@ -666,73 +870,55 @@ function buildForest() {
     const tx = p2.x - p0.x, tz = p2.z - p0.z, l = Math.hypot(tx, tz) || 1;
     const nx = -tz / l, nz = tx / l;
     for (const side of [-1, 1]) {
-      if (wr(0, 1) > 0.8) continue;
-      const off = wr(10, 26);
+      if (wr(0, 1) > 0.78) continue;
+      const off = wr(11, 27);
       const x = p.x + nx * off * side + wr(-2, 2), z = p.z + nz * off * side + wr(-2, 2);
-      pinePos.push([x, z, terrainHeight(x, z)]);
+      pinePos.push([x, z]);
       if (wr(0, 1) < 0.4) {
         const off2 = off + wr(4, 9);
         const x2 = p.x + nx * off2 * side, z2 = p.z + nz * off2 * side;
-        pinePos.push([x2, z2, terrainHeight(x2, z2)]);
+        pinePos.push([x2, z2]);
       }
     }
   }
-  const trunkGeo = paintGeo(new T.CylinderGeometry(0.18, 0.34, 2.8, 5).translate(0, 1.4, 0), 0x4a3524, 0.08);
-  const l1 = paintGeo(new T.ConeGeometry(1.75, 2.9, 7).translate(0, 3.6, 0), 0x25401f, 0.1);
-  const l2 = paintGeo(new T.ConeGeometry(1.32, 2.4, 7).translate(0, 4.8, 0), 0x2b4a24, 0.1);
-  const l3 = paintGeo(new T.ConeGeometry(0.86, 1.9, 7).translate(0, 5.9, 0), 0x315326, 0.1);
-  const matTree = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   pinePos.forEach(p => TREES.push([p[0], p[1], 1.9]));
-  const mkIM = (geo) => {
-    const im = new T.InstancedMesh(geo, matTree, pinePos.length);
-    pinePos.forEach((p, i) => {
-      const m = new T.Matrix4();
-      const s = wr(0.75, 1.35);
-      m.compose(new T.Vector3(p[0], p[2] - 0.1, p[1]),
-        new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-        new T.Vector3(s, s * wr(0.9, 1.25), s));
-      im.setMatrixAt(i, m);
-    });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im); return im;
-  };
-  mkIM(trunkGeo); mkIM(l1); mkIM(l2); mkIM(l3);
+  billboardField('env_pine', pinePos, {
+    h0: 7.2, h1: 11.5, aspect: 0.53, sway: 0.8,
+    tintFn: () => new T.Color(0.86 + Math.random() * 0.2, 0.9 + Math.random() * 0.14, 0.8 + Math.random() * 0.18)
+  });
 
-  /* 시작 지점을 감싸는 소나무 군락 (사진 구도) */
+  /* 시작 지점을 감싸는 소나무 군락 */
   const framePines = [[-96, 22], [-104, 12], [-112, 30], [-84, 30], [-78, 20], [-120, 44], [-60, 30], [-52, 20], [-128, 62], [-70, 52],
     [-82, -14], [-93, -24], [-63, -20], [-75, -34], [-99, -40], [-57, -38], [-88, -54], [-70, -58], [-106, -58], [-52, -52],
     [-46, -12], [-40, -28], [-112, -12], [-118, -34], [-34, -46], [-126, -50]];
-  const fIMs = [];
-  [[trunkGeo], [l1], [l2], [l3]].forEach(([geo]) => {
-    const im = new T.InstancedMesh(geo, matTree, framePines.length);
-    framePines.forEach((p, i) => {
-      const m = new T.Matrix4();
-      const s2 = wr(1.0, 1.5);
-      m.compose(new T.Vector3(p[0] + wr(-2, 2), terrainHeight(p[0], p[1]) - 0.1, p[1] + wr(-2, 2)),
-        new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-        new T.Vector3(s2, s2 * wr(0.95, 1.2), s2));
-      im.setMatrixAt(i, m);
-    });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im); fIMs.push(im);
+  billboardField('env_pine', framePines.map(p => [p[0] + wr(-2, 2), p[1] + wr(-2, 2)]), {
+    h0: 8.6, h1: 13, aspect: 0.53, sway: 0.7
   });
 
-  /* 풀 포기 */
-  const grassGeo = paintGeo(new T.ConeGeometry(0.16, 0.55, 3).translate(0, 0.26, 0), 0x6f8f3c, 0.18);
-  const grassMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide });
-  const gPos = scatterPositions(2200, 0, 1.2);
-  const imGrass = new T.InstancedMesh(grassGeo, grassMat, gPos.length);
-  gPos.forEach((p, i) => {
-    const m = new T.Matrix4();
-    const s3 = wr(0.7, 1.6);
-    m.compose(new T.Vector3(p[0], p[2], p[1]), new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), wr(-0.15, 0.15))), new T.Vector3(s3, s3, s3));
-    imGrass.setMatrixAt(i, m);
+  /* ── 들풀 · 야생화 ── */
+  const gPos = scatterPositions(isMobile() ? 1100 : 1600, 0, 1.2);
+  /* 길을 따라 촘촘한 풀숲 (플레이어가 다니는 곳을 초록으로) */
+  const nearPath = [];
+  const gN = isMobile() ? 1800 : 2800;
+  for (let i = 0; i < gN; i++) {
+    const sp = PATH_SAMPLES[Math.floor(Math.random() * (PATH_LEN - 1))];
+    const ang = Math.random() * TAU;
+    const off = 2.6 + Math.pow(Math.random(), 0.65) * 24;
+    const x = sp.x + Math.cos(ang) * off, z = sp.z + Math.sin(ang) * off;
+    if (zoneAt(x, z) !== 0) continue;
+    nearPath.push([x, z]);
+  }
+  billboardField('env_grass', gPos.concat(nearPath), {
+    h0: 0.55, h1: 1.3, aspect: 1.42, sway: 2.6, shadow: false,
+    tintFn: () => new T.Color(0.86 + Math.random() * 0.16, 1.02 + Math.random() * 0.1, 0.7 + Math.random() * 0.14)
   });
-  imGrass.receiveShadow = true;
-  scene.add(imGrass);
+  billboardField('env_grass', scatterPositions(560, 1, 1.4), {
+    h0: 0.45, h1: 0.9, aspect: 1.42, sway: 2.4, shadow: false,
+    tintFn: () => new T.Color(0.58, 0.64, 0.55)
+  });
 
-  /* 단풍나무 */
-  const autumnPos = scatterPositions(86, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 14]]);
+  /* ── 단풍나무 ── */
+  const autumnPos = scatterPositions(70, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 14]]);
   for (let i = 10; i < PATH_LEN - 4; i += 13) {
     const p = PATH_SAMPLES[i];
     if (zoneAt(p.x, p.z) > 0) continue;
@@ -741,79 +927,62 @@ function buildForest() {
     const nx = -tz / l, nz = tx / l;
     const side = wr(0, 1) < 0.5 ? -1 : 1;
     const off = wr(6, 14);
-    const x = p.x + nx * off * side, z = p.z + nz * off * side;
-    autumnPos.push([x, z, terrainHeight(x, z)]);
+    autumnPos.push([p.x + nx * off * side, p.z + nz * off * side]);
   }
-  [[-58, -10], [-84, -6], [-46, -30], [-104, -34], [-64, -46]].forEach(p2 => autumnPos.push([p2[0], p2[1], terrainHeight(p2[0], p2[1])]));
-  const at = paintGeo(new T.CylinderGeometry(0.22, 0.42, 3.4, 6).translate(0, 1.7, 0), 0x54402c, 0.08);
-  const canopy = paintGeo(new T.IcosahedronGeometry(2.05, 1).translate(0, 4.5, 0), 0xffffff, 0.02);
-  const matAut = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-  const imAt = new T.InstancedMesh(at, matAut, autumnPos.length);
-  const imCan = new T.InstancedMesh(canopy, matAut, autumnPos.length * 2);
-  const palette = [0xb4562a, 0xcf7a2a, 0xd9a832, 0x9c3a22, 0xc0502c, 0x7d8a35];
+  [[-58, -10], [-84, -6], [-46, -30], [-104, -34], [-64, -46]].forEach(p2 => autumnPos.push([p2[0], p2[1]]));
   autumnPos.forEach(p => TREES.push([p[0], p[1], 2.1]));
-  autumnPos.forEach((p, i) => {
-    const s = wr(0.85, 1.4);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] - 0.05, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-      new T.Vector3(s, s * wr(0.95, 1.2), s));
-    imAt.setMatrixAt(i, m);
-    imCan.setMatrixAt(i * 2, m);
-    const m2 = new T.Matrix4();
-    m2.compose(new T.Vector3(p[0] + wr(-0.8, 0.8), p[2] + wr(0.6, 1.4), p[1] + wr(-0.8, 0.8)),
-      new T.Quaternion().setFromEuler(new T.Euler(wr(0, 1), wr(0, TAU), wr(0, 1))),
-      new T.Vector3(s * 0.62, s * 0.55, s * 0.62));
-    imCan.setMatrixAt(i * 2 + 1, m2);
-    const col = new T.Color(pick(palette));
-    imCan.setColorAt(i * 2, col);
-    imCan.setColorAt(i * 2 + 1, col.clone().offsetHSL(0, 0, 0.05));
+  billboardField('env_maple', autumnPos, {
+    h0: 6.4, h1: 9.8, aspect: 1.0, sway: 0.62,
+    tintFn: () => new T.Color(0.95 + Math.random() * 0.12, 0.9 + Math.random() * 0.12, 0.85 + Math.random() * 0.12)
   });
-  imAt.castShadow = true; imCan.castShadow = true; imCan.receiveShadow = true;
-  scene.add(imAt); scene.add(imCan);
 
-  /* 바위 */
-  const rockPos = scatterPositions(120, 0, 6).concat(scatterPositions(80, 1, 5)).concat(scatterPositions(70, 2, 5));
-  const rockGeo = paintGeo(new T.IcosahedronGeometry(1, 0), 0xffffff, 0.02);
-  const rockMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.03 });
-  const imRock = new T.InstancedMesh(rockGeo, rockMat, rockPos.length);
-  rockPos.forEach((p, i) => {
-    const s = wr(0.5, 2.6);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] + s * 0.25, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(wr(0, 3.1), wr(0, 3.1), wr(0, 3.1))),
-      new T.Vector3(s * wr(0.8, 1.4), s * wr(0.6, 1.1), s * wr(0.8, 1.4)));
-    imRock.setMatrixAt(i, m);
-    const zn = zoneAt(p[0], p[1]);
-    const col = zn === 0 ? new T.Color(0x8b8474) : zn === 1 ? new T.Color(0x6b6270) : new T.Color(0x4a3330);
-    col.offsetHSL(0, 0, wr(-0.06, 0.06));
-    imRock.setColorAt(i, col);
+  /* ── 정글 활엽수 ── */
+  const junglePos = scatterPositions(58, 0, 9, [[CFG.spawn.x, CFG.spawn.z, 16]])
+    .concat(scatterPositions(46, 1, 6));
+  junglePos.forEach(p => TREES.push([p[0], p[1], 2.3]));
+  billboardField('env_broadleaf', junglePos, {
+    h0: 8.5, h1: 13.5, aspect: 0.9, sway: 0.5,
+    tintFn: () => new T.Color(0.78, 0.92 + Math.random() * 0.1, 0.76)
   });
-  imRock.castShadow = true; imRock.receiveShadow = true;
-  scene.add(imRock);
 
-  /* 덤불 */
-  const bushPos = scatterPositions(160, 0, 5).concat(scatterPositions(70, 1, 4));
-  const bushGeo = paintGeo(new T.IcosahedronGeometry(0.62, 0), 0xffffff, 0.02);
-  const bushMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-  const imBush = new T.InstancedMesh(bushGeo, bushMat, bushPos.length);
-  bushPos.forEach((p, i) => {
-    const s = wr(0.7, 1.5);
-    const m = new T.Matrix4();
-    m.compose(new T.Vector3(p[0], p[2] + s * 0.28, p[1]),
-      new T.Quaternion().setFromEuler(new T.Euler(0, wr(0, TAU), 0)),
-      new T.Vector3(s, s * 0.75, s));
-    imBush.setMatrixAt(i, m);
-    const zn = zoneAt(p[0], p[1]);
-    imBush.setColorAt(i, zn === 0 ? new T.Color(0x47632c) : new T.Color(0x39442c));
+  /* ── 수풀 · 양치식물 ── */
+  const fernPos = scatterPositions(150, 0, 5.5).concat(scatterPositions(70, 1, 4.5));
+  billboardField('env_fern', fernPos, {
+    h0: 0.85, h1: 1.6, aspect: 1.55, sway: 1.7,
+    tintFn: () => new T.Color(0.85 + Math.random() * 0.15, 0.95, 0.8)
   });
-  imBush.castShadow = true;
-  scene.add(imBush);
 
-  /* 죽은 나무 (폐허) */
+  /* ── 바위 (울퉁불퉁한 자연석 + 이끼 텍스처) ── */
+  const rockPos = scatterPositions(110, 0, 6).concat(scatterPositions(70, 1, 5)).concat(scatterPositions(60, 2, 5));
+  const rTex = ENV_TEX.tex_rock || null;
+  if (rTex) { rTex.wrapS = rTex.wrapT = T.MirroredRepeatWrapping; rTex.repeat.set(1.4, 1.4); }
+  const rockMat = new T.MeshStandardMaterial({ map: rTex, roughness: 0.95, metalness: 0.03 });
+  const rGeos = [makeRockGeo(2.1), makeRockGeo(9.3), makeRockGeo(17.7)];
+  rGeos.forEach((g2, vi) => {
+    const sel = rockPos.filter((_, i) => i % 3 === vi);
+    if (!sel.length) return;
+    const im = new T.InstancedMesh(g2, rockMat, sel.length);
+    im.frustumCulled = false;
+    sel.forEach((p, i) => {
+      const s = wr(0.6, 2.4);
+      const m = new T.Matrix4();
+      m.compose(new T.Vector3(p[0], p[2] + s * 0.18, p[1]),
+        new T.Quaternion().setFromEuler(new T.Euler(wr(-0.22, 0.22), wr(0, TAU), wr(-0.22, 0.22))),
+        new T.Vector3(s * wr(0.9, 1.45), s * wr(0.55, 0.9), s * wr(0.9, 1.45)));
+      im.setMatrixAt(i, m);
+      const zn = zoneAt(p[0], p[1]);
+      const col = zn === 0 ? new T.Color(0xa9a394) : zn === 1 ? new T.Color(0x8b8290) : new T.Color(0x6b4a42);
+      col.offsetHSL(0, 0, wr(-0.07, 0.08));
+      im.setColorAt(i, col);
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    scene.add(im);
+  });
+
+  /* ── 죽은 나무 (폐허) ── */
   const deadGeos = [];
-  const dt = paintGeo(new T.CylinderGeometry(0.2, 0.45, 4.2, 5).translate(0, 2.1, 0), 0x4b4038, 0.06);
-  deadGeos.push(dt);
+  const dtree = paintGeo(new T.CylinderGeometry(0.2, 0.45, 4.2, 5).translate(0, 2.1, 0), 0x4b4038, 0.06);
+  deadGeos.push(dtree);
   for (let i = 0; i < 5; i++) {
     const br = paintGeo(new T.CylinderGeometry(0.05, 0.15, wr(1.4, 2.6), 4).translate(0, 1, 0), 0x453b34, 0.06);
     xform(br, [0, wr(2.0, 3.9), 0], [wr(-0.9, 0.9), wr(0, TAU), wr(-0.9, 0.9)]);
@@ -833,11 +1002,12 @@ function buildForest() {
   imDead.castShadow = true;
   scene.add(imDead);
 
-  /* 화산 흑요석 가시 */
-  const spikeGeo = paintGeo(new T.ConeGeometry(0.75, 4.6, 5).translate(0, 2.3, 0), 0x2c2024, 0.05);
+  /* ── 화산 흑요석 가시 ── */
+  const spikeGeo = paintGeo(new T.ConeGeometry(0.75, 3.8, 5).translate(0, 1.9, 0), 0x2c2024, 0.05);
   const spikeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
   const spikePos = scatterPositions(46, 2, 6);
   const imSpike = new T.InstancedMesh(spikeGeo, spikeMat, spikePos.length);
+  spikePos.forEach(p => TREES.push([p[0], p[1], 1.5]));
   spikePos.forEach((p, i) => {
     const s = wr(0.6, 1.8);
     const m = new T.Matrix4();
@@ -1131,6 +1301,7 @@ function initWorld() {
   buildTorches();
   buildLava();
   buildCrystalDecor();
+  buildAtmosphere();
 
   /* 종족/지역 표식 나무? (생략) */
 }
@@ -1194,6 +1365,26 @@ function updateWorld(dt, t, playerPos) {
     es.pts.geometry.attributes.position.needsUpdate = true;
   }
   skyMesh.position.set(camera.position.x, 0, camera.position.z);
+
+  /* 바람에 흔들리는 풀·나뭇잎 */
+  for (let i = 0; i < ENV_SWAY.length; i++) {
+    const m = ENV_SWAY[i];
+    if (m.userData.shader) m.userData.shader.uniforms.uTime.value = t;
+  }
+  /* 햇살 빗줄기 · 원경 안개 호흡 */
+  for (let i = 0; i < BEAMS.length; i++) {
+    const sp = BEAMS[i];
+    sp.material.opacity = sp.userData.baseOp * (0.7 + Math.sin(t * 0.55 + sp.userData.ph) * 0.3);
+    sp.material.rotation += 0.0004;
+  }
+  for (let i = 0; i < HAZES.length; i++) {
+    const sp = HAZES[i];
+    sp.material.opacity = sp.userData.baseOp * (0.75 + Math.sin(t * 0.4 + sp.userData.ph) * 0.25);
+  }
+  /* 먼 산맥은 안개색에 녹여 깊이감을 준다 */
+  if (mountainMat) {
+    mountainMat.color.copy(fogColorCur).lerp(new T.Color(0xffffff), 0.42);
+  }
 
   /* 카메라 흔들림 */
   if (camShake > 0) {
@@ -1346,12 +1537,20 @@ class Actor {
     this.fade = 1;
     this.bob = 0;
     this.flipX = 1;
+    this.attackDur = 0.5;      /* 공격 포즈 유지 시간 */
+    this.hitT = 0;             /* 피격 반동 */
+    this.deathT = -1;          /* 사망 넘어짐 */
+    this.dustOn = true;        /* 발밑 먼지 */
+    this.stepAcc = 0;
   }
 
   setState(s) {
     if (this.state !== s) { this.state = s; this.stateT = 0; }
   }
   flash() { this.flashT = 0.16; }
+  hitReact() { this.hitT = 0.26; }
+  playDeath() { this.deathT = 0; this.state = 'idle'; }
+  resetDeath() { this.deathT = -1; this.mesh.rotation.z = 0; }
   setOpacity(v) {
     this.fade = v;
     this.material.opacity = v;
@@ -1360,21 +1559,97 @@ class Actor {
     this.runeMat.opacity = Math.min(this.runeMat.opacity, v);
   }
 
+  /* 발밑 먼지 파티클(걷기·달리기 발딛는 순간) */
+  spawnDust(run, camPos) {
+    if (typeof addEffect !== 'function' || !GLOW_TEX) return;
+    const cp = camPos || (typeof camera !== 'undefined' ? camera.position : null);
+    if (cp && this.pos.distanceTo(cp) > 30) return;
+    if (!run && Math.random() < 0.35) return;
+    const n = run ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const mat = new T.SpriteMaterial({ map: GLOW_TEX, color: 0xbcaa86, transparent: true, opacity: 0, depthWrite: false });
+      const sp = new T.Sprite(mat);
+      sp.position.set(this.pos.x + rnd(-0.24, 0.24), this.pos.y + 0.10, this.pos.z + rnd(-0.24, 0.24));
+      sp.scale.setScalar(run ? 0.5 : 0.36);
+      const grow = run ? 0.75 : 0.5;
+      addEffect(sp, run ? 0.5 : 0.62, (e, p) => {
+        mat.opacity = (1 - p) * (run ? 0.38 : 0.26);
+        sp.position.y += 0.004 + p * 0.005;
+        sp.scale.setScalar((run ? 0.5 : 0.36) * (0.7 + p * grow));
+      });
+    }
+  }
+
   update(dt, t, camPos) {
     this.stateT += dt;
-    /* 프레임 선택 */
+    const prevFrame = this.frame;
+
+    /* ── 프레임 선택: 걷기·달리기 전환을 눈에 띄게 빠르게 ── */
     let fr = 0;
-    if (this.state === 'walk') fr = 1 + (Math.floor(this.stateT * 4.2) % 2);
-    else if (this.state === 'run') fr = 1 + (Math.floor(this.stateT * 7.5) % 2);
+    if (this.state === 'walk') fr = 1 + (Math.floor(this.stateT * 7.4) % 2);
+    else if (this.state === 'run') fr = 1 + (Math.floor(this.stateT * 11.5) % 2);
     else if (this.state === 'attack') fr = 3;
     else fr = 0;
     this.frame = fr;
     const sh = this.material.userData.shader;
     if (sh) sh.uniforms.uFrame.value = fr;
 
-    /* 바운스 */
-    const speedBob = (this.state === 'run') ? 0.075 : (this.state === 'walk') ? 0.045 : 0.012;
-    this.mesh.position.y = Math.abs(Math.sin(t * (this.state === 'run' ? 9 : 5.5) + this.bob)) * speedBob;
+    const h = this.height / 2.05;                    /* 키 보정 */
+    const flip = this.mesh.scale.x < 0 ? -1 : 1;     /* 좌우 반전 유지 */
+    let offX = 0, offY = 0, roll = 0, scX = 1, scY = 1;
+
+    /* ── 걷기 / 달리기: 상하 바운스 + 좌우 기울기 + 찌그러짐 ── */
+    if (this.state === 'walk' || this.state === 'run') {
+      const run = this.state === 'run';
+      const rate = run ? 11.5 : 7.4;
+      const phase = this.stateT * rate;
+      const bounce = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);   /* 발 딛을 때 1 */
+      offY = bounce * (run ? 0.22 : 0.11) * h;
+      roll = (fr === 1 ? 1 : -1) * (run ? 0.075 : 0.055);
+      scX = 1 - bounce * (run ? 0.035 : 0.02);
+      scY = 1 + bounce * (run ? 0.055 : 0.035);
+      if (fr !== prevFrame && this.dustOn) this.spawnDust(run, camPos);
+    }
+    /* ── 대기: 숨쉬기 ── */
+    else if (this.state === 'idle') {
+      const br = Math.sin(t * 1.7 + this.bob);
+      offY = br * 0.012 * h;
+      scY = 1 + br * 0.012;
+      roll = br * 0.006;
+    }
+    /* ── 공격: 앞으로 확 치고 나가는 런지 + 반동 기울기 ── */
+    else if (this.state === 'attack') {
+      const dur = this.attackDur || 0.45;
+      const a = clamp(this.stateT / dur, 0, 1);
+      const lunge = Math.sin(clamp(a * 1.25, 0, 1) * Math.PI);      /* 약 0.2초에 정점 */
+      offY = lunge * 0.16 * h;
+      offX = -flip * lunge * 0.12 * h;
+      roll = -flip * lunge * 0.20;
+      scX = 1 + lunge * 0.10;
+      scY = 1 + lunge * 0.04;
+    }
+
+    /* ── 피격 반동 ── */
+    if (this.hitT > 0) {
+      this.hitT = Math.max(0, this.hitT - dt);
+      const k = Math.sin((1 - this.hitT / 0.26) * Math.PI);
+      offX += flip * k * 0.13 * h;
+      roll += k * 0.12;
+      scX += k * 0.04;
+    }
+
+    /* ── 사망: 옆으로 쓰러지며 주저앉음 ── */
+    if (this.deathT >= 0) {
+      this.deathT += dt;
+      const p = clamp(this.deathT / 0.8, 0, 1);
+      roll += p * 1.3;
+      offY -= p * 0.16 * h;
+      scY *= 1 - p * 0.22;
+    }
+
+    this.mesh.position.set(offX, offY, 0);
+    this.mesh.rotation.z = roll;
+    this.mesh.scale.set(flip * scX, scY, 1);
 
     /* 빌보드 (Y축만 회전 → 항상 수직) */
     const dx = camPos.x - this.pos.x, dz = camPos.z - this.pos.z;
@@ -1393,6 +1668,10 @@ class Actor {
 
     /* 그림자 / 오라 숨쉬기 */
     const pulse = 0.5 + Math.sin(t * 2.4 + this.bob) * 0.5;
+    /* 그림자는 바운스에 맞춰 살짝 줄었다 커진다 */
+    const shr = 1 - clamp(offY, 0, 0.4) * 0.55;
+    this.shadow.scale.set(shr, shr, 1);
+    this.shadowMat.opacity = 0.6 * this.fade * (0.8 + 0.2 * shr);
     if (this.auraMat.opacity > 0.01) {
       this.auraMat.opacity = (this.auraBase || 0.3) * (0.55 + pulse * 0.45);
       this.aura.rotation.z += dt * 0.35;
@@ -1451,6 +1730,7 @@ const skillCd = {};
 const buffs = [];
 
 const ATK_MIN = 0.88, ATK_MAX = 1.12;
+let effectDt = 0.016;   /* 이펙트 갱신에 쓰는 실제 프레임 간격(저프레임 기기에서도 속도 일정) */
 
 /* ================= 이펙트 ================= */
 function addEffect(obj, dur, update, onEnd) {
@@ -1515,76 +1795,172 @@ function burstParticles(pos, color, count, spread, size) {
   addEffect(pts, 0.85, (e, p) => {
     const arr = pts.geometry.attributes.position.array;
     for (let i = 0; i < N; i++) {
-      arr[i * 3] += vel[i][0] * 0.016;
-      arr[i * 3 + 1] += vel[i][1] * 0.016;
-      arr[i * 3 + 2] += vel[i][2] * 0.016;
+      arr[i * 3] += vel[i][0] * effectDt;
+      arr[i * 3 + 1] += vel[i][1] * effectDt;
+      arr[i * 3 + 2] += vel[i][2] * effectDt;
       vel[i][1] -= 0.05;
     }
     pts.geometry.attributes.position.needsUpdate = true;
     pmat.opacity = 1 - p;
   });
 }
-function slashArc(pos, angle, color, range) {
-  const geo = new T.TorusGeometry(range * 0.72, 0.09, 4, 20, Math.PI * 1.15);
-  const mat = new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
-  const m = new T.Mesh(geo, mat);
-  m.position.set(pos.x, pos.y + 1.1, pos.z);
-  m.rotation.y = angle;
-  m.rotation.x = Math.PI / 2.4;
-  const s0 = 0.7;
-  m.scale.setScalar(s0);
-  addEffect(m, 0.26, (e, p) => {
-    m.scale.setScalar(s0 + p * 0.7);
-    m.rotation.z = p * 1.6;
-    mat.opacity = (1 - p) * 0.95;
+/* 눈에 확 띄는 3D 검기 아크 — 밝은 심 + 색 기운 + 넓은 잔상 3겹 */
+function slashArc(pos, angle, color, range, opts) {
+  opts = opts || {};
+  const dur = opts.dur || 0.32;
+  const span = Math.PI * (opts.span || 0.55);
+  const tilt = opts.tilt === undefined ? 0.10 : opts.tilt;   /* 세로 반원(카메라 정면) */
+  const grp = new T.Group();
+  const off = opts.offset === undefined ? 0.45 : opts.offset;
+  grp.position.set(pos.x + Math.sin(angle) * off, pos.y + (opts.h === undefined ? 1.05 : opts.h), pos.z + Math.cos(angle) * off);
+  grp.rotation.y = angle;
+  const layers = [
+    { r: range, tube: 0.045, col: 0xffffff, op: 1.0 },
+    { r: range, tube: 0.12, col: color, op: 0.85 },
+    { r: range, tube: 0.27, col: color, op: 0.34 }
+  ];
+  const meshes = layers.map(L => {
+    const m = new T.Mesh(
+      new T.TorusGeometry(L.r, L.tube, 5, 40, span),
+      new T.MeshBasicMaterial({ color: L.col, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })
+    );
+    m.rotation.x = tilt;
+    m.userData.op = L.op;
+    grp.add(m);
+    return m;
   });
+  scene.add(grp);
+  const s0 = opts.scale0 || 0.55;
+  grp.scale.setScalar(s0);
+  addEffect(grp, dur, (e, p) => {
+    grp.scale.setScalar(s0 * (1 + p * 0.55));
+    const sweep = (opts.sweep0 === undefined ? -0.75 : opts.sweep0) + p * (opts.sweep || 1.25);
+    const fade = p < 0.12 ? p / 0.12 : Math.pow(1 - p, 1.25);
+    meshes.forEach(m => { m.rotation.z = sweep; m.material.opacity = fade * m.userData.op; });
+    grp.position.y += 0.004;
+  });
+}
+
+/* 명중 스파크 */
+function hitSpark(pos, color, big) {
+  const c = color || 0xfff0c0;
+  glowSprite(pos, c, big ? 3.4 : 2.2, 0.3, 0.2);
+  burstParticles(pos, c, big ? 22 : 12, big ? 6.5 : 3.8, big ? 0.26 : 0.16);
+  shockwave(pos, c, 0.2, big ? 2.8 : 1.6, 0.32);
+}
+
+/* 손끝 마법진 + 발광 (마법사 시전 포즈) */
+function castGlow(color, kind, h) {
+  if (!player) return;
+  const p = new T.Vector3(
+    player.pos.x + Math.sin(player.yaw) * 0.72,
+    player.pos.y + (h === undefined ? 1.35 : h),
+    player.pos.z + Math.cos(player.yaw) * 0.72
+  );
+  glowSprite(p, color, 2.8, 0.36, 0.3);
+  const mat = new T.MeshBasicMaterial({ map: RUNE_TEX[kind || 'arcane'], color, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  const m = new T.Mesh(new T.PlaneGeometry(2.0, 2.0), mat);
+  m.position.copy(p);
+  if (typeof camera !== 'undefined' && camera) m.lookAt(camera.position);
+  m.scale.setScalar(0.35);
+  addEffect(m, 0.34, (e, prog) => {
+    m.scale.setScalar(0.35 + prog * 0.75);
+    m.rotation.z += 0.14;
+    mat.opacity = (1 - prog) * 0.95;
+  });
+}
+
+/* 활시위 당기는 빛 (사냥꾼) */
+function bowDrawFx(color) {
+  if (!player) return;
+  const p = new T.Vector3(
+    player.pos.x + Math.sin(player.yaw) * 0.6,
+    player.pos.y + 1.25,
+    player.pos.z + Math.cos(player.yaw) * 0.6
+  );
+  const mat = new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false });
+  const bar = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1.15, 5), mat);
+  bar.position.copy(p);
+  bar.rotation.z = Math.PI / 2;
+  bar.scale.x = 1.4;
+  addEffect(bar, 0.26, (e, prog) => {
+    bar.scale.set(1.4 * (1 - prog * 0.8), 1, 1);
+    mat.opacity = (1 - prog) * 0.95;
+  });
+  glowSprite(p, color, 1.7, 0.24, 0.1);
+}
+
+function projectile(opt) {
+  const kind = opt.kind || 'orb';
+  const color = opt.color;
+  const size = opt.size || 0.16;
+  const holder = new T.Group();
+  holder.position.copy(opt.from);
+  if (kind === 'arrow') {
+    const shaftMat = new T.MeshBasicMaterial({ color: opt.shaftColor || 0xeaffb8 });
+    const shaft = new T.Mesh(new T.CylinderGeometry(0.042, 0.042, 1.15, 5), shaftMat);
+    shaft.rotation.x = Math.PI / 2;
+    holder.add(shaft);
+    const head = new T.Mesh(new T.ConeGeometry(0.11, 0.3, 6), new T.MeshBasicMaterial({ color: 0xffffff }));
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 0.68;
+    holder.add(head);
+    const fletch = new T.Mesh(new T.ConeGeometry(0.12, 0.3, 4), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: T.AdditiveBlending }));
+    fletch.rotation.x = -Math.PI / 2;
+    fletch.position.z = -0.6;
+    holder.add(fletch);
+    const aGlow = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false }));
+    aGlow.scale.setScalar(size * 9);
+    holder.add(aGlow);
+  } else {
+    const core = new T.Mesh(new T.SphereGeometry(size, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff }));
+    holder.add(core);
+    const glow = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(size * 16);
+    holder.add(glow);
+  }
+  scene.add(holder);
+  let t = 0;
+  const speed = opt.speed || 26;
+  const p = { mesh: holder, alive: true, onArrive: opt.onArrive, target: opt.target, color, trailT: 0 };
+  projectiles.push(p);
+  const fwd = new T.Vector3(0, 0, 1);
+  addEffect(holder, 4.0, (e) => {
+    const step = effectDt || 0.016;
+    t += step;
+    p.trailT += step;
+    let dest;
+    if (opt.target && opt.target.alive) dest = new T.Vector3(opt.target.pos.x, opt.target.pos.y + 0.9, opt.target.pos.z);
+    else dest = opt.to.clone();
+    const dir = dest.clone().sub(holder.position);
+    const dist = dir.length();
+    if (dist < 0.45) {
+      p.alive = false;
+      if (opt.onArrive) opt.onArrive(dest);
+      e.t = e.dur;
+      scene.remove(holder);
+      return;
+    }
+    dir.normalize();
+    holder.position.addScaledVector(dir, speed * step);
+    holder.quaternion.setFromUnitVectors(fwd, dir);
+    /* 꼬리 궤적 */
+    if (p.trailT > (kind === 'arrow' ? 0.014 : 0.022)) {
+      p.trailT = 0;
+      const tail = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: kind === 'arrow' ? 0.75 : 0.5, blending: T.AdditiveBlending, depthWrite: false }));
+      tail.scale.setScalar(size * (kind === 'arrow' ? 7 : 8));
+      tail.position.copy(holder.position);
+      const tl = kind === 'arrow' ? 0.28 : 0.3;
+      addEffect(tail, tl, (ee, pp) => { tail.material.opacity = (1 - pp) * (kind === 'arrow' ? 0.75 : 0.5); tail.scale.multiplyScalar(0.985); });
+    }
+  }, () => { p.alive = false; });
+  return p;
 }
 function explosion(pos, color, big) {
   glowSprite(pos, color, big ? 7 : 4.2, 0.45, 0.6);
   burstParticles(pos, color, big ? 42 : 22, big ? 9 : 5.5, big ? 0.42 : 0.24);
   shockwave(pos, color, 0.6, big ? 7 : 4, 0.5, 0.5);
   if (big) camShake = Math.max(camShake, 0.85);
-}
-function projectile(opt) {
-  const mat = new T.MeshBasicMaterial({ color: opt.color });
-  const m = new T.Mesh(new T.SphereGeometry(opt.size || 0.16, 8, 8), mat);
-  const glow = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color: opt.color, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }));
-  glow.scale.setScalar((opt.size || 0.16) * 14);
-  m.add(glow);
-  m.position.copy(opt.from);
-  scene.add(m);
-  const trail = [];
-  let t = 0;
-  const speed = opt.speed || 26;
-  const p = { mesh: m, alive: true, onArrive: opt.onArrive, target: opt.target, color: opt.color, trailT: 0 };
-  projectiles.push(p);
-  addEffect(m, 4.0, (e, prog) => {
-    t += 0.016;
-    p.trailT += 0.016;
-    let dest;
-    if (opt.target && opt.target.alive) dest = new T.Vector3(opt.target.pos.x, opt.target.pos.y + 0.9, opt.target.pos.z);
-    else dest = opt.to.clone();
-    const dir = dest.clone().sub(m.position);
-    const dist = dir.length();
-    if (dist < 0.45) {
-      p.alive = false;
-      if (opt.onArrive) opt.onArrive(dest);
-      e.t = e.dur;
-      scene.remove(m);
-      return;
-    }
-    dir.normalize();
-    m.position.addScaledVector(dir, speed * 0.016);
-    /* 꼬리 */
-    if (p.trailT > 0.035) {
-      p.trailT = 0;
-      const tail = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color: opt.color, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false }));
-      tail.scale.setScalar((opt.size || 0.16) * 7);
-      tail.position.copy(m.position);
-      addEffect(tail, 0.3, (ee, pp) => { tail.material.opacity = (1 - pp) * 0.5; tail.scale.multiplyScalar(0.99); });
-    }
-  }, () => { p.alive = false; });
-  return p;
 }
 
 /* ================= 플레이어 ================= */
@@ -1593,6 +1969,7 @@ function createPlayer() {
   const actor = spawnSprite(cls + '_back', { height: 2.05 });
   actor.pos.set(CFG.spawn.x, 0, CFG.spawn.z);
   actor.pos.y = terrainHeight(actor.pos.x, actor.pos.z);
+  actor.attackDur = 0.45;
   scene.add(actor.group);
   player = {
     actor, pos: actor.pos, yaw: Math.PI, vy: 0, grounded: true,
@@ -1630,8 +2007,12 @@ function damageMob(mob, amount, crit, silent) {
   mob.hp -= amount;
   mob.aggro = true;
   mob.actor.flash();
+  mob.actor.hitReact();
   mob.lastHitT = 0;
-  if (!silent) popupDamage(new T.Vector3(mob.pos.x + rnd(-0.2, 0.2), mob.pos.y + mob.actor.height * 0.75, mob.pos.z), amount, crit ? 'crit' : 'mob');
+  if (!silent) {
+    popupDamage(new T.Vector3(mob.pos.x + rnd(-0.2, 0.2), mob.pos.y + mob.actor.height * 0.75, mob.pos.z), amount, crit ? 'crit' : 'mob');
+    hitSpark(new T.Vector3(mob.pos.x, mob.pos.y + mob.actor.height * 0.55, mob.pos.z), crit ? 0xffd050 : 0xfff0c0, crit);
+  }
   if (mob.hp <= 0) killMob(mob);
 }
 function damagePlayer(amount) {
@@ -1679,26 +2060,51 @@ function basicAttack() {
   const dist = player.pos.distanceTo(target.pos);
   if (dist > attackRange()) { toast('너무 멀리 있습니다.', 'warn'); return; }
   player.atkCd = state.cls === 'warrior' ? 1.15 : 1.35;
-  player.atkAnimT = 0.4;
+  player.atkAnimT = 0.45;
+  player.actor.attackDur = 0.45;
   player.actor.setState('attack');
   const { dmg, crit } = playerDamage(1);
   const ang = Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
   player.yaw = ang;
 
   if (state.cls === 'warrior') {
-    slashArc(player.pos, ang + Math.PI / 2, 0xffcf8a, 2.4);
+    /* 검을 크게 휘두르는 3D 검기 아크 — 두 번 겹쳐 휘두름 */
+    slashArc(player.pos, ang, 0xff7a18, 1.15, { span: 0.66, dur: 0.28, h: 1.08, offset: 0.62, scale0: 0.85, sweep0: -0.95, sweep: 1.55 });
+    setTimeout(() => {
+      if (player) slashArc(player.pos, ang - 0.18, 0xffc86a, 1.0, { span: 0.46, dur: 0.22, h: 1.22, offset: 0.75, scale0: 0.85, sweep0: 0.95, sweep: -1.35 });
+    }, 90);
     const atkTarget = target;
     setTimeout(() => { if (atkTarget && atkTarget.alive) damageMob(atkTarget, dmg, crit); }, 140);
-  } else {
-    const col = state.cls === 'mage' ? 0x8ec9ff : 0xd8e8a0;
+  } else if (state.cls === 'mage') {
+    /* 지팡이 시전: 손끝 마법진이 번쩍인 뒤 마법 탄환이 날아간다 */
+    const col = 0x9fd8ff;
+    const atkTarget = target;
+    castGlow(col, 'frost');
     const from = new T.Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z);
-    projectile({
-      from, target, color: col, size: 0.13, speed: 34,
-      onArrive: (p) => {
-        if (target && target.alive) damageMob(target, dmg, crit);
-        glowSprite(p, col, 1.6, 0.3, 0.2);
-      }
-    });
+    setTimeout(() => {
+      projectile({
+        from, target: atkTarget, color: col, size: 0.15, speed: 34, kind: 'orb',
+        onArrive: (p) => {
+          if (atkTarget && atkTarget.alive) damageMob(atkTarget, dmg, crit);
+          hitSpark(p, col);
+        }
+      });
+    }, 110);
+  } else {
+    /* 활을 당겨 실제 화살이 몹까지 날아간다 */
+    const col = 0xd8f0a0;
+    const atkTarget = target;
+    bowDrawFx(col);
+    const from = new T.Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z);
+    setTimeout(() => {
+      projectile({
+        from, target: atkTarget, color: col, size: 0.11, speed: 40, kind: 'arrow',
+        onArrive: (p) => {
+          if (atkTarget && atkTarget.alive) damageMob(atkTarget, dmg, crit);
+          hitSpark(p, 0xf0ffc0);
+        }
+      });
+    }, 110);
   }
   updateHUD();
 }
@@ -1761,8 +2167,9 @@ const SKILL_IMPL = {
     const c = new T.Vector3(player.pos.x, player.pos.y + 1.1, player.pos.z);
     runeCircle(player.pos, 'holy', 0xffb060, 0.6, 9);
     shockwave(player.pos, 0xffb060, 0.5, 5.4, 0.55);
-    slashArc(player.pos, 0, 0xffd08a, 3.0);
-    setTimeout(() => slashArc(player.pos, Math.PI * 0.8, 0xffd08a, 3.0), 130);
+    slashArc(player.pos, 0, 0xff9a30, 3.0, { span: 1.35, dur: 0.42, scale0: 0.5, tilt: Math.PI * 0.5, offset: 0 });
+    setTimeout(() => slashArc(player.pos, Math.PI * 0.8, 0xff9a30, 3.0, { span: 1.35, dur: 0.36, scale0: 0.5, tilt: Math.PI * 0.5, offset: 0 }), 130);
+    setTimeout(() => slashArc(player.pos, Math.PI * 1.5, 0xffe08a, 2.4, { span: 1.15, dur: 0.3, scale0: 0.45, tilt: Math.PI * 0.5, offset: 0 }), 240);
     camShake = Math.max(camShake, 0.35);
     for (const m of mobs) {
       if (!m.alive) continue;
@@ -1811,9 +2218,10 @@ const SKILL_IMPL = {
   fireball(sk, tgt, dist) {
     if (!tgt || dist > 30) { toast('대상이 없습니다.', 'warn'); return; }
     runeCircle(player.pos, 'fire', 0xff7a2a, 0.5, 4);
+    castGlow(0xff9a3a, 'fire');
     const from = new T.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
     projectile({
-      from, target: tgt, color: 0xff7a2a, size: 0.22, speed: 30,
+      from, target: tgt, color: 0xff7a2a, size: 0.24, speed: 30, kind: 'orb',
       onArrive: (pos) => {
         explosion(pos, 0xff6a20, false);
         for (const m of mobs) {
@@ -1828,9 +2236,10 @@ const SKILL_IMPL = {
   },
   frost(sk, tgt, dist) {
     if (!tgt || dist > 30) { toast('대상이 없습니다.', 'warn'); return; }
+    castGlow(0x9fe4ff, 'frost');
     const from = new T.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
     projectile({
-      from, target: tgt, color: 0x7fd0ff, size: 0.17, speed: 36,
+      from, target: tgt, color: 0x7fd0ff, size: 0.18, speed: 36, kind: 'orb',
       onArrive: (pos) => {
         glowSprite(pos, 0x9fe4ff, 3, 0.4, 0.3);
         burstParticles(pos, 0xa8e8ff, 16, 4, 0.2);
@@ -1876,23 +2285,25 @@ const SKILL_IMPL = {
   /* ---------------- 사냥꾼 ---------------- */
   multi(sk, tgt, dist) {
     if (!tgt || dist > 32) { toast('대상이 없습니다.', 'warn'); return; }
+    bowDrawFx(0xd8f0a0);
+    const atkTarget = tgt;
     for (let i = 0; i < 3; i++) {
       setTimeout(() => {
         if (!player || player.dead) return;
         const from = new T.Vector3(player.pos.x, player.pos.y + 1.3, player.pos.z);
         projectile({
-          from, target: tgt, color: 0xd8f0a0, size: 0.09, speed: 42,
+          from, target: atkTarget, color: 0xd8f0a0, size: 0.09, speed: 44, kind: 'arrow',
           onArrive: (pos) => {
-            if (tgt && tgt.alive) {
+            if (atkTarget && atkTarget.alive) {
               const { dmg, crit } = playerDamage(1.05);
-              damageMob(tgt, dmg, crit);
+              damageMob(atkTarget, dmg, crit);
             }
-            glowSprite(pos, 0xd8f0a0, 1.2, 0.2, 0);
+            hitSpark(pos, 0xe8ffb0);
           }
         });
       }, i * 110);
     }
-    slashArc(player.pos, player.yaw, 0xd8f0a0, 1.4);
+    slashArc(player.pos, player.yaw, 0xd8f0a0, 1.4, { span: 0.7, dur: 0.22, scale0: 0.5, h: 1.1 });
   },
   trap(sk, tgt) {
     const pos = new T.Vector3(player.pos.x, 0, player.pos.z);
@@ -2002,6 +2413,7 @@ function killMob(mob) {
   mob.deadT = 0;
   mob.hp = 0;
   mob.actor.setState('idle');
+  mob.actor.playDeath();
   glowSprite(new T.Vector3(mob.pos.x, mob.pos.y + 0.8, mob.pos.z), mob.def.kind === 'fire' ? 0xff8a3a : 0xc9b8ff, 3.4, 0.7, 0.8);
   burstParticles(new T.Vector3(mob.pos.x, mob.pos.y + 0.9, mob.pos.z), 0xffd8a0, 14, 3.4, 0.2);
   if (target === mob) selectTarget(null);
@@ -2046,6 +2458,7 @@ function updateMobs(dt, t) {
         m.pos.set(m.home.x, terrainHeight(m.home.x, m.home.z), m.home.z);
         m.actor.group.position.y = m.pos.y;
         m.actor.setOpacity(1);
+        m.actor.resetDeath();
         m.aggro = false; m.state = 'idle';
       } else {
         continue;
@@ -2251,7 +2664,7 @@ function renderBuffs() {
     if (b.t <= 0) continue;
     const d = document.createElement('div');
     d.className = 'buff';
-    d.innerHTML = `<span>${b.icon}</span><span class="bt">${Math.ceil(b.t)}</span>`;
+    d.innerHTML = `<span>${b.icon}</span><span class="bt">${b.t > 9000 ? '∞' : Math.ceil(b.t)}</span>`;
     d.title = b.name;
     box.appendChild(d);
   }
@@ -2275,24 +2688,75 @@ const ICONS = {
   exp: '<svg viewBox="0 0 48 48"><g fill="none" stroke="#c9a6ff" stroke-width="2.2"><path d="M24 8l4 10 10 1-8 7 2 11-8-6-8 6 2-11-8-7 10-1z" fill="rgba(150,90,220,.3)"/></g></svg>'
 };
 
+const SLOT_DESC = {
+  attack: '무기를 휘둘러 대상(없으면 가장 가까운 적)을 공격합니다.',
+  potion: '생명력 45% · 마나 30%를 즉시 회복합니다.',
+  bag: '장비 8부위와 가방을 확인하고 장착을 바꿉니다.',
+  map: '세계 지도를 열어 지역과 내 위치를 확인합니다.'
+};
+
+function slotTipHtml(name, desc, extra) {
+  return `<b>${name}</b><br><span style="color:#d8cba8">${desc || ''}</span>` +
+    (extra ? `<br><span style="color:#8fc7ff">${extra}</span>` : '');
+}
+
+/* 액션바 슬롯용 말풍선 — 마우스 올리거나 길게 누르면 나온다 */
+function showSlotTip(el, html) {
+  const t = $('itemTooltip');
+  if (!t) return;
+  t.innerHTML = html;
+  t.classList.remove('hidden');
+  t.classList.add('show');
+  const r = el.getBoundingClientRect();
+  const w = Math.min(260, window.innerWidth - 16);
+  let x = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8));
+  let y = r.top - 96;
+  if (y < 8) y = r.bottom + 10;
+  t.style.left = x + 'px';
+  t.style.top = y + 'px';
+}
+
+function bindSlotTip(b, html) {
+  let lpTimer = null, lpFired = false;
+  b.addEventListener('mouseenter', () => showSlotTip(b, html));
+  b.addEventListener('mouseleave', hideTooltip);
+  b.addEventListener('touchstart', (ev) => {
+    lpFired = false;
+    lpTimer = setTimeout(() => { lpFired = true; showSlotTip(b, html); }, 380);
+  }, { passive: true });
+  const end = () => {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    if (lpFired) setTimeout(hideTooltip, 2200);
+  };
+  b.addEventListener('touchend', end);
+  b.addEventListener('touchcancel', end);
+  b.dataset.lp = '0';
+  return () => lpFired;
+}
+
 function buildActionBar() {
   const C = CLASSES[state.cls];
   const bar = $('actionBar');
   bar.innerHTML = '';
   const slots = [
-    { id: 'attack', name: '기본 공격', key: 'F', icon: 'sword' },
-    ...C.skills.map((s, i) => ({ id: s.id, name: s.name, key: String(i + 1), icon: s.icon })),
+    { id: 'attack', name: '기본 공격', key: 'F', icon: 'sword', cls: 'atk' },
+    ...C.skills.map((s, i) => ({ id: s.id, name: s.name, key: String(i + 1), icon: s.icon, desc: s.desc, mana: s.mana, cd: s.cd })),
     { id: 'potion', name: '물약', key: 'Q', icon: 'potion' },
     { id: 'bag', name: '장비', key: 'C', icon: 'bag' },
     { id: 'map', name: '지도', key: 'M', icon: 'map' }
   ];
   slots.forEach(s => {
     const b = document.createElement('button');
-    b.className = 'slot';
+    b.className = 'slot' + (s.cls ? ' ' + s.cls : '');
     b.dataset.id = s.id;
+    b.setAttribute('aria-label', s.name);
     b.innerHTML = `<span class="key">${s.key}</span>${ICONS[s.icon] || ''}<span class="cd"></span><span class="cdtxt"></span><span class="nm">${s.name}</span>${s.id === 'potion' ? '<span class="count"></span>' : ''}`;
+    const extra = s.mana !== undefined ? `마나 ${s.mana} · 재사용 ${s.cd}초` : '';
+    const hp = slotTipHtml(s.name, s.desc || SLOT_DESC[s.id], extra);
+    const wasLongPress = bindSlotTip(b, hp);
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
+      if (wasLongPress()) { hideTooltip(); return; }
       onSlotClick(s.id);
     });
     bar.appendChild(b);
@@ -2355,6 +2819,13 @@ function updateCooldowns() {
   });
   const pot = bar.querySelector('.slot[data-id="potion"]');
   if (pot) pot.classList.toggle('disabled', state.potions <= 0);
+  /* 큰 공격 버튼 쿨다운 */
+  const ba = $('btnAttack');
+  if (ba && player) {
+    const ap = clamp(player.atkCd / (state.cls === 'warrior' ? 1.15 : 1.35), 0, 1);
+    ba.style.setProperty('--p', (ap * 100) + '%');
+    ba.classList.toggle('cooling', ap > 0.02);
+  }
 }
 
 /* ---------- 퀘스트 ---------- */
@@ -2968,7 +3439,9 @@ function updatePlayer(dt, t) {
       addEffect(dust, 0.45, (e, p) => { dust.material.opacity = (1 - p) * 0.32; dust.scale.setScalar(0.9 + p * 1.4); dust.position.y += 0.01; });
     }
   } else {
-    P.actor.setState('idle');
+    /* 공격·시전·돌진 중에는 공격 포즈 유지 */
+    if (P.atkAnimT > 0 || P.chargeT > 0) P.actor.setState('attack');
+    else P.actor.setState('idle');
   }
 
   /* 점프 */
@@ -2989,7 +3462,7 @@ function updatePlayer(dt, t) {
   /* 공격 모션 종료 */
   if (P.atkAnimT > 0) {
     P.atkAnimT -= dt;
-    if (P.atkAnimT <= 0) P.actor.setState('idle');
+    if (P.atkAnimT <= 0) { P.atkAnimT = 0; if (!moving) P.actor.setState('idle'); }
   }
   if (P.atkCd > 0) P.atkCd -= dt;
   /* 재생 */
@@ -3036,6 +3509,7 @@ function updateZone() {
 
 /* ---------- 이펙트 업데이트 ---------- */
 function updateEffects(dt) {
+  effectDt = dt;
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
     e.t += dt;
@@ -3077,6 +3551,76 @@ function pickMob(clientX, clientY) {
     if (mob && mob.alive) return mob;
   }
   return null;
+}
+
+/* ---------- 전체화면 · 가로모드 ---------- */
+function hasTouch() {
+  return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+}
+function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function isLandscape() { return window.matchMedia('(orientation: landscape)').matches; }
+function fsSupported() {
+  const d = document.documentElement;
+  return !!(d.requestFullscreen || d.webkitRequestFullscreen) && !/iPhone|iPod/i.test(navigator.userAgent);
+}
+function requestFs() {
+  const d = document.documentElement;
+  try {
+    if (d.requestFullscreen) {
+      const pr = d.requestFullscreen({ navigationUI: 'hide' });
+      if (pr && pr.catch) pr.catch(() => {});
+    } else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen();
+  } catch (e) { /* 브라우저가 막으면 조용히 무시 */ }
+}
+function exitFs() {
+  try {
+    if (document.exitFullscreen) {
+      const pr = document.exitFullscreen();
+      if (pr && pr.catch) pr.catch(() => {});
+    } else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (e) {}
+}
+function updateFsBtn() {
+  const b = $('btnFullscreen');
+  if (!b) return;
+  b.textContent = fsEl() ? '⤡' : '⛶';
+  b.classList.toggle('on', !!fsEl());
+}
+function toggleFs() {
+  if (fsEl()) exitFs(); else requestFs();
+  setTimeout(() => { updateFsBtn(); onResize(); }, 60);
+  setTimeout(onResize, 320);
+}
+
+let fsGestureArmed = false;   /* 가로 진입 후 첫 터치에서 한 번 더 시도 */
+function setupFullscreen() {
+  const mq = window.matchMedia('(orientation: landscape)');
+  const onOrient = () => {
+    onResize();
+    updateFsBtn();
+    if (!started || !hasTouch() || !fsSupported()) return;
+    if (isLandscape() && !fsEl()) {
+      requestFs();                 /* 허용되는 브라우저면 바로 전체화면 */
+      fsGestureArmed = !fsEl();    /* 막혔으면 첫 터치 때 다시 시도 */
+      if (fsGestureArmed) setTimeout(() => {
+        if (!fsEl()) toast('⛶ 버튼을 누르면 전체화면으로 꽉 차게 볼 수 있습니다.', '');
+      }, 700);
+    }
+  };
+  if (mq.addEventListener) mq.addEventListener('change', onOrient);
+  else if (mq.addListener) mq.addListener(onOrient);
+  window.addEventListener('orientationchange', () => setTimeout(onOrient, 180));
+  window.addEventListener('resize', () => { if (started) onResize(); });
+  /* 모바일 보안 정책상 자동 전환이 막힐 때: 가로 상태에서 첫 터치 시 한 번만 시도 */
+  document.addEventListener('pointerdown', () => {
+    if (!fsGestureArmed || fsEl() || !isLandscape()) return;
+    fsGestureArmed = false;
+    requestFs();
+  }, true);
+  document.addEventListener('fullscreenchange', () => { updateFsBtn(); onResize(); setTimeout(onResize, 140); });
+  document.addEventListener('webkitfullscreenchange', () => { updateFsBtn(); onResize(); });
+  updateFsBtn();
 }
 
 /* ---------- 입력 바인딩 ---------- */
@@ -3185,6 +3729,11 @@ function bindInput() {
     $('mapPanel').classList.add('hidden');
     syncPanelState();
   });
+  $('btnFullscreen').addEventListener('click', toggleFs);
+  $('btnAttack').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (typeof basicAttack === 'function') basicAttack();
+  });
   $('helpClose').addEventListener('click', () => { $('helpPanel').classList.add('hidden'); syncPanelState(); });
   $('btnRelease').addEventListener('click', revivePlayer);
   $('btnContinue').addEventListener('click', () => $('victory').classList.add('hidden'));
@@ -3277,7 +3826,14 @@ function beginGame(saveData) {
   document.body.classList.add('playing');
   $('startScreen').classList.add('gone');
   setTimeout(() => $('startScreen').style.display = 'none', 700);
-  if (isMobile()) $('joystick').classList.remove('hidden');
+  if (isMobile() || hasTouch()) $('joystick').classList.remove('hidden');
+  if (hasTouch() || isMobile()) $('atkPad').classList.remove('hidden');
+  /* 시작 버튼을 누른 이 순간이 사용자 제스처라 가로 상태면 바로 전체화면 시도 */
+  if (hasTouch() && isLandscape() && fsSupported() && !fsEl()) {
+    requestFs();
+    fsGestureArmed = !fsEl();
+    setTimeout(() => { updateFsBtn(); onResize(); }, 120);
+  }
 
   addBuff('aura', CLASSES[state.cls].name + '의 기운', '✦', 99999, CLASSES[state.cls].color);
   acceptZoneQuests(state.zone);
@@ -3376,26 +3932,36 @@ function setupStartScreen() {
 }
 
 function boot() {
+  if (typeof hasTouch === 'function' && hasTouch()) document.body.classList.add('touch');
   initThree();
-  initWorld();
-  buildMapCanvas();
-  buildSpawnTable();
-  bindInput();
-  setupStartScreen();
-  startGameLoop();
-
   setTimeout(() => {
     const l = $('loadingScreen');
     if (l && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.style.display = 'none', 550); }
   }, 12000);
-  loadSpriteTextures(() => {
-    spawnAllMobs();
-    spawnPickups();
-    const l = $('loadingScreen');
-    l.classList.add('gone');
-    setTimeout(() => l.style.display = 'none', 550);
-    console.log('[susu] ready · sprites', Object.keys(SPRITE_TEX).length, '· mobs', mobs.length);
-  });
+
+  /* 배경 텍스처를 먼저 받고 세계를 만든다(나무·바닥이 처음부터 제대로 보이도록) */
+  let booted = false;
+  const startWorld = () => {
+    if (booted) return;
+    booted = true;
+    initWorld();
+    buildMapCanvas();
+    buildSpawnTable();
+    bindInput();
+    setupFullscreen();
+    setupStartScreen();
+    startGameLoop();
+    loadSpriteTextures(() => {
+      spawnAllMobs();
+      spawnPickups();
+      const l = $('loadingScreen');
+      l.classList.add('gone');
+      setTimeout(() => l.style.display = 'none', 550);
+      console.log('[susu] ready · sprites', Object.keys(SPRITE_TEX).length, '· mobs', mobs.length);
+    });
+  };
+  loadEnvTextures(startWorld);
+  setTimeout(startWorld, 5000);   /* 텍스처 하나가 실패해도 게임은 열린다 */
 }
 
 /* 테스트/디버그 훅 */
@@ -3412,6 +3978,7 @@ window.__susu = {
   get effects() { return effects; },
   get pickups() { return pickups; },
   castSkill, basicAttack, selectTarget, gainXp,
+  slashArc, castGlow, hitSpark, projectile,
   teleport(x, z) {
     if (!player) return;
     player.pos.set(x, terrainHeight(x, z), z);

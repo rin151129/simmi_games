@@ -109,7 +109,9 @@ function updatePlayer(dt, t) {
       addEffect(dust, 0.45, (e, p) => { dust.material.opacity = (1 - p) * 0.32; dust.scale.setScalar(0.9 + p * 1.4); dust.position.y += 0.01; });
     }
   } else {
-    P.actor.setState('idle');
+    /* 공격·시전·돌진 중에는 공격 포즈 유지 */
+    if (P.atkAnimT > 0 || P.chargeT > 0) P.actor.setState('attack');
+    else P.actor.setState('idle');
   }
 
   /* 점프 */
@@ -130,7 +132,7 @@ function updatePlayer(dt, t) {
   /* 공격 모션 종료 */
   if (P.atkAnimT > 0) {
     P.atkAnimT -= dt;
-    if (P.atkAnimT <= 0) P.actor.setState('idle');
+    if (P.atkAnimT <= 0) { P.atkAnimT = 0; if (!moving) P.actor.setState('idle'); }
   }
   if (P.atkCd > 0) P.atkCd -= dt;
   /* 재생 */
@@ -177,6 +179,7 @@ function updateZone() {
 
 /* ---------- 이펙트 업데이트 ---------- */
 function updateEffects(dt) {
+  effectDt = dt;
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
     e.t += dt;
@@ -218,6 +221,76 @@ function pickMob(clientX, clientY) {
     if (mob && mob.alive) return mob;
   }
   return null;
+}
+
+/* ---------- 전체화면 · 가로모드 ---------- */
+function hasTouch() {
+  return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+}
+function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function isLandscape() { return window.matchMedia('(orientation: landscape)').matches; }
+function fsSupported() {
+  const d = document.documentElement;
+  return !!(d.requestFullscreen || d.webkitRequestFullscreen) && !/iPhone|iPod/i.test(navigator.userAgent);
+}
+function requestFs() {
+  const d = document.documentElement;
+  try {
+    if (d.requestFullscreen) {
+      const pr = d.requestFullscreen({ navigationUI: 'hide' });
+      if (pr && pr.catch) pr.catch(() => {});
+    } else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen();
+  } catch (e) { /* 브라우저가 막으면 조용히 무시 */ }
+}
+function exitFs() {
+  try {
+    if (document.exitFullscreen) {
+      const pr = document.exitFullscreen();
+      if (pr && pr.catch) pr.catch(() => {});
+    } else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (e) {}
+}
+function updateFsBtn() {
+  const b = $('btnFullscreen');
+  if (!b) return;
+  b.textContent = fsEl() ? '⤡' : '⛶';
+  b.classList.toggle('on', !!fsEl());
+}
+function toggleFs() {
+  if (fsEl()) exitFs(); else requestFs();
+  setTimeout(() => { updateFsBtn(); onResize(); }, 60);
+  setTimeout(onResize, 320);
+}
+
+let fsGestureArmed = false;   /* 가로 진입 후 첫 터치에서 한 번 더 시도 */
+function setupFullscreen() {
+  const mq = window.matchMedia('(orientation: landscape)');
+  const onOrient = () => {
+    onResize();
+    updateFsBtn();
+    if (!started || !hasTouch() || !fsSupported()) return;
+    if (isLandscape() && !fsEl()) {
+      requestFs();                 /* 허용되는 브라우저면 바로 전체화면 */
+      fsGestureArmed = !fsEl();    /* 막혔으면 첫 터치 때 다시 시도 */
+      if (fsGestureArmed) setTimeout(() => {
+        if (!fsEl()) toast('⛶ 버튼을 누르면 전체화면으로 꽉 차게 볼 수 있습니다.', '');
+      }, 700);
+    }
+  };
+  if (mq.addEventListener) mq.addEventListener('change', onOrient);
+  else if (mq.addListener) mq.addListener(onOrient);
+  window.addEventListener('orientationchange', () => setTimeout(onOrient, 180));
+  window.addEventListener('resize', () => { if (started) onResize(); });
+  /* 모바일 보안 정책상 자동 전환이 막힐 때: 가로 상태에서 첫 터치 시 한 번만 시도 */
+  document.addEventListener('pointerdown', () => {
+    if (!fsGestureArmed || fsEl() || !isLandscape()) return;
+    fsGestureArmed = false;
+    requestFs();
+  }, true);
+  document.addEventListener('fullscreenchange', () => { updateFsBtn(); onResize(); setTimeout(onResize, 140); });
+  document.addEventListener('webkitfullscreenchange', () => { updateFsBtn(); onResize(); });
+  updateFsBtn();
 }
 
 /* ---------- 입력 바인딩 ---------- */
@@ -326,6 +399,11 @@ function bindInput() {
     $('mapPanel').classList.add('hidden');
     syncPanelState();
   });
+  $('btnFullscreen').addEventListener('click', toggleFs);
+  $('btnAttack').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (typeof basicAttack === 'function') basicAttack();
+  });
   $('helpClose').addEventListener('click', () => { $('helpPanel').classList.add('hidden'); syncPanelState(); });
   $('btnRelease').addEventListener('click', revivePlayer);
   $('btnContinue').addEventListener('click', () => $('victory').classList.add('hidden'));
@@ -418,7 +496,14 @@ function beginGame(saveData) {
   document.body.classList.add('playing');
   $('startScreen').classList.add('gone');
   setTimeout(() => $('startScreen').style.display = 'none', 700);
-  if (isMobile()) $('joystick').classList.remove('hidden');
+  if (isMobile() || hasTouch()) $('joystick').classList.remove('hidden');
+  if (hasTouch() || isMobile()) $('atkPad').classList.remove('hidden');
+  /* 시작 버튼을 누른 이 순간이 사용자 제스처라 가로 상태면 바로 전체화면 시도 */
+  if (hasTouch() && isLandscape() && fsSupported() && !fsEl()) {
+    requestFs();
+    fsGestureArmed = !fsEl();
+    setTimeout(() => { updateFsBtn(); onResize(); }, 120);
+  }
 
   addBuff('aura', CLASSES[state.cls].name + '의 기운', '✦', 99999, CLASSES[state.cls].color);
   acceptZoneQuests(state.zone);
@@ -517,26 +602,36 @@ function setupStartScreen() {
 }
 
 function boot() {
+  if (typeof hasTouch === 'function' && hasTouch()) document.body.classList.add('touch');
   initThree();
-  initWorld();
-  buildMapCanvas();
-  buildSpawnTable();
-  bindInput();
-  setupStartScreen();
-  startGameLoop();
-
   setTimeout(() => {
     const l = $('loadingScreen');
     if (l && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.style.display = 'none', 550); }
   }, 12000);
-  loadSpriteTextures(() => {
-    spawnAllMobs();
-    spawnPickups();
-    const l = $('loadingScreen');
-    l.classList.add('gone');
-    setTimeout(() => l.style.display = 'none', 550);
-    console.log('[susu] ready · sprites', Object.keys(SPRITE_TEX).length, '· mobs', mobs.length);
-  });
+
+  /* 배경 텍스처를 먼저 받고 세계를 만든다(나무·바닥이 처음부터 제대로 보이도록) */
+  let booted = false;
+  const startWorld = () => {
+    if (booted) return;
+    booted = true;
+    initWorld();
+    buildMapCanvas();
+    buildSpawnTable();
+    bindInput();
+    setupFullscreen();
+    setupStartScreen();
+    startGameLoop();
+    loadSpriteTextures(() => {
+      spawnAllMobs();
+      spawnPickups();
+      const l = $('loadingScreen');
+      l.classList.add('gone');
+      setTimeout(() => l.style.display = 'none', 550);
+      console.log('[susu] ready · sprites', Object.keys(SPRITE_TEX).length, '· mobs', mobs.length);
+    });
+  };
+  loadEnvTextures(startWorld);
+  setTimeout(startWorld, 5000);   /* 텍스처 하나가 실패해도 게임은 열린다 */
 }
 
 /* 테스트/디버그 훅 */
@@ -553,6 +648,7 @@ window.__susu = {
   get effects() { return effects; },
   get pickups() { return pickups; },
   castSkill, basicAttack, selectTarget, gainXp,
+  slashArc, castGlow, hitSpark, projectile,
   teleport(x, z) {
     if (!player) return;
     player.pos.set(x, terrainHeight(x, z), z);
