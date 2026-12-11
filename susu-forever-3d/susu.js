@@ -3403,7 +3403,11 @@ function updatePlayer(dt, t) {
   r += input.joy.x;
   const len = Math.hypot(f, r);
   if (len > 1) { f /= len; r /= len; }
-  const moving = Math.hypot(f, r) > 0.08;
+  const mag = Math.min(1, Math.hypot(f, r));
+  const moving = mag > 0.06;
+  /* 조이스틱은 민 양에 따라 속도가 붙고, 65% 이상 밀면 달리기 */
+  const joyMag = Math.min(1, Math.hypot(input.joy.x, input.joy.y));
+  const running = input.run || joyMag > 0.65;
 
   /* 돌진 */
   if (P.chargeT > 0 && P.chargeTo) {
@@ -3420,7 +3424,11 @@ function updatePlayer(dt, t) {
   } else if (moving) {
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
     const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
-    const speed = (input.run ? CFG.run : CFG.walk) * (hasBuff('shout') ? 1.05 : 1);
+    let speed;
+    if (input.run) speed = CFG.run;
+    else if (joyMag > 0.02) speed = lerp(CFG.walk * 0.55, CFG.run, smoothstep(0.22, 0.9, joyMag));
+    else speed = CFG.walk;
+    if (hasBuff('shout')) speed *= 1.05;
     P.pos.x += (fx * f + rx * r) * speed * dt;
     P.pos.z += (fz * f + rz * r) * speed * dt;
     P.pos.x = clamp(P.pos.x, -196, 196);
@@ -3428,10 +3436,10 @@ function updatePlayer(dt, t) {
     const wantYaw = Math.atan2(fx * f + rx * r, fz * f + rz * r);
     let dy = ((wantYaw - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     P.yaw += dy * Math.min(1, dt * 12);
-    P.actor.setState(input.run ? 'run' : 'walk');
+    P.actor.setState(running ? 'run' : 'walk');
     /* 발먼지 */
     P.dustT -= dt;
-    if (input.run && P.dustT <= 0) {
+    if (running && P.dustT <= 0) {
       P.dustT = 0.12;
       const dust = new T.Sprite(new T.SpriteMaterial({ map: GLOW_TEX, color: 0xc8b890, transparent: true, opacity: 0.32, depthWrite: false }));
       dust.position.set(P.pos.x + rnd(-0.2, 0.2), P.pos.y + 0.2, P.pos.z + rnd(-0.2, 0.2));
@@ -3452,6 +3460,12 @@ function updatePlayer(dt, t) {
   }
 
   P.pos.y = terrainHeight(P.pos.x, P.pos.z);
+  /* 좌표가 깨져(NaN) 이동이 멈추는 사고 방지 */
+  if (!isFinite(P.pos.x) || !isFinite(P.pos.z) || !isFinite(P.pos.y)) {
+    if (!isFinite(P.pos.x) || !isFinite(P.pos.z)) { P.pos.x = CFG.spawn.x; P.pos.z = CFG.spawn.z; }
+    P.pos.y = terrainHeight(P.pos.x, P.pos.z);
+    if (!isFinite(P.pos.y)) P.pos.y = 0;
+  }
   P.actor.group.position.set(P.pos.x, P.pos.y + (P.jumpY || 0), P.pos.z);
   /* 좌우 반전 */
   const camRightX = Math.cos(cam.yaw), camRightZ = -Math.sin(cam.yaw);
@@ -3613,8 +3627,11 @@ function setupFullscreen() {
   window.addEventListener('orientationchange', () => setTimeout(onOrient, 180));
   window.addEventListener('resize', () => { if (started) onResize(); });
   /* 모바일 보안 정책상 자동 전환이 막힐 때: 가로 상태에서 첫 터치 시 한 번만 시도 */
-  document.addEventListener('pointerdown', () => {
+  document.addEventListener('pointerdown', (e) => {
     if (!fsGestureArmed || fsEl() || !isLandscape()) return;
+    /* 조이스틱·공격 버튼을 누르는 순간 화면이 바뀌면 그 드래그가 끊긴다 → 조작 요소는 제외 */
+    const tg = e.target;
+    if (tg && tg.closest && tg.closest('#joystick,#atkPad,#bottomUI,#rightPanel,.panel')) return;
     fsGestureArmed = false;
     requestFs();
   }, true);
@@ -3689,35 +3706,92 @@ function bindInput() {
   });
   window.addEventListener('blur', () => { input.keys = {}; input.run = false; });
 
-  /* 조이스틱 */
-  const jb = $('joyBase'), knob = $('joyKnob');
-  let joyId = null;
-  function setJoy(e) {
+  /* 조이스틱 (터치 · 펜 · 마우스 공용) */
+  /* 모바일에서 드래그가 스크롤로 잡혀 pointercancel이 오는 문제를
+     ① touch-action:none(CSS) ② 포인터 추적 ③ 터치 이벤트 폴백 순서로 막는다. */
+  const joyEl = $('joystick'), jb = $('joyBase'), knob = $('joyKnob');
+  let joyPointer = null;   /* 조이스틱을 끄는 포인터 id */
+  let joyTouch = null;     /* 조이스틱을 끄는 터치 identifier (폴백 추적) */
+  let joyHeld = false;
+
+  function joyGeom() {
     const r = jb.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let dx = e.clientX - cx, dy = e.clientY - cy;
-    const max = r.width * 0.38;
-    const d = Math.hypot(dx, dy);
-    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
-    input.joy.x = dx / max;
-    input.joy.y = -dy / max;
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, max: Math.max(16, r.width * 0.38) };
   }
-  jb.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    joyId = e.pointerId;
+  function applyJoy(clientX, clientY) {
+    const g = joyGeom();
+    let dx = clientX - g.cx, dy = clientY - g.cy;
+    const d = Math.hypot(dx, dy);
+    if (d > g.max) { dx = dx / d * g.max; dy = dy / d * g.max; }
+    input.joy.x = dx / g.max;
+    input.joy.y = -dy / g.max;
     input.joy.active = true;
-    jb.setPointerCapture(e.pointerId);
-    setJoy(e);
-  });
-  jb.addEventListener('pointermove', (e) => { if (joyId === e.pointerId) setJoy(e); });
-  const endJoy = (e) => {
-    if (joyId !== e.pointerId) return;
-    joyId = null; input.joy.active = false; input.joy.x = 0; input.joy.y = 0;
+    knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+  }
+  function releaseJoy() {
+    joyPointer = null; joyTouch = null; joyHeld = false;
+    input.joy.active = false; input.joy.x = 0; input.joy.y = 0;
     knob.style.transform = 'translate(0,0)';
+  }
+
+  joyEl.addEventListener('pointerdown', (e) => {
+    if (joyHeld) return;
+    if (e.pointerType === 'mouse' && e.button > 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    joyHeld = true;
+    joyPointer = e.pointerId;
+    try { joyEl.setPointerCapture(e.pointerId); } catch (err) {}
+    applyJoy(e.clientX, e.clientY);
+  }, { passive: false });
+
+  /* setPointerCapture가 풀리는 브라우저·캡처 밖으로 나가는 드래그를 위해 window에서도 추적 */
+  window.addEventListener('pointermove', (e) => {
+    if (joyPointer === null || e.pointerId !== joyPointer) return;
+    if (e.cancelable) e.preventDefault();
+    applyJoy(e.clientX, e.clientY);
+  }, { passive: false, capture: true });
+  window.addEventListener('pointerup', (e) => {
+    if (joyPointer === null || e.pointerId !== joyPointer) return;
+    joyPointer = null;
+    if (joyTouch === null) releaseJoy();   /* 터치 폴백이 잡고 있으면 계속 */
+  }, true);
+  window.addEventListener('pointercancel', (e) => {
+    if (joyPointer === null || e.pointerId !== joyPointer) return;
+    joyPointer = null;
+    try { joyEl.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (joyTouch === null) releaseJoy();
+  }, true);
+
+  /* 포인터 이벤트가 끊기거나 지연되는 구형 WebView용 터치 폴백 */
+  function findTouch(list, id) {
+    if (!list) return null;
+    for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+    return null;
+  }
+  joyEl.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t || joyTouch !== null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    joyTouch = t.identifier;
+    joyHeld = true;
+    applyJoy(t.clientX, t.clientY);
+  }, { passive: false });
+  window.addEventListener('touchmove', (e) => {
+    if (joyTouch === null) return;
+    const t = findTouch(e.touches, joyTouch) || findTouch(e.changedTouches, joyTouch);
+    if (!t) return;
+    if (e.cancelable) e.preventDefault();
+    applyJoy(t.clientX, t.clientY);
+  }, { passive: false });
+  const onJoyTouchEnd = (e) => {
+    if (joyTouch === null) return;
+    if (!findTouch(e.changedTouches, joyTouch)) return;
+    releaseJoy();
   };
-  jb.addEventListener('pointerup', endJoy);
-  jb.addEventListener('pointercancel', endJoy);
+  window.addEventListener('touchend', onJoyTouchEnd, { passive: true });
+  window.addEventListener('touchcancel', onJoyTouchEnd, { passive: true });
 
   /* 패널 버튼 */
   $('charClose').addEventListener('click', () => toggleCharPanel(false));
@@ -3972,6 +4046,8 @@ window.__susu = {
   get target() { return target; },
   get mobs() { return mobs; },
   state,
+  get input() { return input; },
+  get cam() { return cam; },
   get player() { return player; },
   get camera() { return camera; },
   get renderer() { return renderer; },

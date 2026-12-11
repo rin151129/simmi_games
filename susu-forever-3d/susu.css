@@ -12,11 +12,15 @@ html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#05070b;
   overscroll-behavior:none;
   font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Segoe UI",system-ui,sans-serif;
   -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;user-select:none}
-button{font-family:inherit;color:inherit;cursor:pointer}
+button{font-family:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+/* 터치 조작 요소는 브라우저 제스처(스크롤·확대)에 뺏기지 않게 */
+#joystick,#joyBase,#joyKnob,.joy-ring{touch-action:none;-ms-touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hidden{display:none!important}
 
 #stage{position:fixed;inset:0;width:100dvw;height:100dvh}
-#scene{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#scene{display:block;width:100%;height:100%;touch-action:none;cursor:grab;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #scene:active{cursor:grabbing}
 #vignette{position:fixed;inset:0;pointer-events:none;
   background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 52%,rgba(0,0,0,.34) 82%,rgba(0,0,0,.62) 100%)}
@@ -199,8 +203,9 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
 .plate.tgt .pn{color:#fff}
 
 /* --- joystick --- */
-#joystick{position:absolute;left:18px;bottom:104px;width:118px;height:118px;pointer-events:auto}
-#joyBase{position:absolute;inset:0;border-radius:50%;
+/* 상자(150px)는 손가락이 닿기 좋은 터치 영역, 실제 원형은 #joyBase(inset:16px) */
+#joystick{position:absolute;left:8px;bottom:90px;width:150px;height:150px;pointer-events:auto;z-index:24}
+#joyBase{position:absolute;inset:16px;border-radius:50%;
   background:radial-gradient(circle,rgba(30,24,14,.42),rgba(10,8,5,.55) 70%);
   border:1px solid rgba(201,162,75,.4);box-shadow:inset 0 0 18px rgba(0,0,0,.65)}
 #joyKnob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
@@ -351,7 +356,8 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
   body.touch .slot.atk{display:none}
   #toasts{margin-bottom:4px}
   .toast{font-size:10.5px;padding:2px 9px}
-  #joystick{width:104px;height:104px;left:12px;bottom:96px}
+  #joystick{width:136px;height:136px;left:8px;bottom:84px}
+  #joyBase{inset:14px}
   #joyKnob{width:42px;height:42px;margin:-21px 0 0 -21px}
   #touchHint{font-size:8.5px;bottom:100px;right:10px}
   .panel{width:min(320px,92vw);right:8px;top:44%}
@@ -397,7 +403,8 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
   #questTracker{display:none}
   #hudTopRight{left:auto;right:104px;top:4px;flex-direction:column;gap:6px}
   .icon-btn{width:24px;height:24px;font-size:12px}
-  #joystick{width:88px;height:88px;left:10px;bottom:72px}
+  #joystick{width:112px;height:112px;left:6px;bottom:60px}
+  #joyBase{inset:12px}
   #joyKnob{width:36px;height:36px;margin:-18px 0 0 -18px}
   #touchHint{display:none}
   .slot{width:48px;height:48px}
@@ -442,7 +449,8 @@ body.panel-open #plateLayer,body.panel-open #dmgLayer{display:none}
   #btnAttack .ab-ico{font-size:23px}
   #btnAttack .ab-lbl{font-size:10px;letter-spacing:.08em}
   .slot{width:44px;height:44px}
-  #joystick{width:80px;height:80px;bottom:64px}
+  #joystick{width:104px;height:104px;left:4px;bottom:52px}
+  #joyBase{inset:12px}
 }
 
 /* ============ 캐릭터 · 8부위 장비 창 ============ */
