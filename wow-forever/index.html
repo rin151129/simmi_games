@@ -2201,8 +2201,12 @@ function drawMob(m){
       ctx.save(); ctx.translate(R*0.78,bob-R*0.20); ctx.rotate(-0.62);
       ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=2.6*s; ctx.lineCap='round';
       ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(R*0.52,-R*0.62); ctx.stroke();
-      ctx.strokeStyle='#c8d2de'; ctx.lineWidth=3.4*s;
-      ctx.beginPath(); ctx.moveTo(R*0.28,-R*0.82); ctx.lineTo(R*0.74,-R*0.40); ctx.stroke();
+      /* 곡괭이 머리 (양끝 뾰족) */
+      ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=2.6*s; ctx.lineCap='butt';
+      ctx.beginPath(); ctx.moveTo(R*0.30,-R*0.84); ctx.lineTo(R*0.74,-R*0.40); ctx.stroke();
+      ctx.fillStyle='#e6ecf4';
+      aspike(R*0.26,-R*0.88,R*0.24,-2.36,1.7*s); ctx.fill();
+      aspike(R*0.78,-R*0.36,R*0.24,-0.56,1.7*s); ctx.fill();
       ctx.restore();
       /* 머리 (큼직한 도마뱀 머리) */
       ctx.fillStyle=agrad(R*0.0,bob-R*0.8,R*0.7,bob-R*0.1,[[0,'#f0c894'],[1,'#a5743c']]);
