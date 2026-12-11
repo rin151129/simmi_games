@@ -5,6 +5,7 @@
 let renderer, scene, camera, clock;
 let sun, hemi, ambLight, skyMesh, skyMat, camShake = 0;
 const flames = [], lavaMats = [], emberSystems = [], pointLights = [];
+const TREES = [];   /* 카메라 가림 판정용 나무 위치 */
 let terrainMesh, pathMesh;
 
 /* ---------- 지형 높이 ---------- */
@@ -393,7 +394,7 @@ function buildForest() {
     const nx = -tz / l, nz = tx / l;
     for (const side of [-1, 1]) {
       if (wr(0, 1) > 0.8) continue;
-      const off = wr(7, 24);
+      const off = wr(10, 26);
       const x = p.x + nx * off * side + wr(-2, 2), z = p.z + nz * off * side + wr(-2, 2);
       pinePos.push([x, z, terrainHeight(x, z)]);
       if (wr(0, 1) < 0.4) {
@@ -408,6 +409,7 @@ function buildForest() {
   const l2 = paintGeo(new T.ConeGeometry(1.32, 2.4, 7).translate(0, 4.8, 0), 0x2b4a24, 0.1);
   const l3 = paintGeo(new T.ConeGeometry(0.86, 1.9, 7).translate(0, 5.9, 0), 0x315326, 0.1);
   const matTree = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  pinePos.forEach(p => TREES.push([p[0], p[1], 1.9]));
   const mkIM = (geo) => {
     const im = new T.InstancedMesh(geo, matTree, pinePos.length);
     pinePos.forEach((p, i) => {
@@ -476,6 +478,7 @@ function buildForest() {
   const imAt = new T.InstancedMesh(at, matAut, autumnPos.length);
   const imCan = new T.InstancedMesh(canopy, matAut, autumnPos.length * 2);
   const palette = [0xb4562a, 0xcf7a2a, 0xd9a832, 0x9c3a22, 0xc0502c, 0x7d8a35];
+  autumnPos.forEach(p => TREES.push([p[0], p[1], 2.1]));
   autumnPos.forEach((p, i) => {
     const s = wr(0.85, 1.4);
     const m = new T.Matrix4();

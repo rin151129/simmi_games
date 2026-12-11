@@ -278,6 +278,7 @@ function loadGame() {
 let renderer, scene, camera, clock;
 let sun, hemi, ambLight, skyMesh, skyMat, camShake = 0;
 const flames = [], lavaMats = [], emberSystems = [], pointLights = [];
+const TREES = [];   /* 카메라 가림 판정용 나무 위치 */
 let terrainMesh, pathMesh;
 
 /* ---------- 지형 높이 ---------- */
@@ -666,7 +667,7 @@ function buildForest() {
     const nx = -tz / l, nz = tx / l;
     for (const side of [-1, 1]) {
       if (wr(0, 1) > 0.8) continue;
-      const off = wr(7, 24);
+      const off = wr(10, 26);
       const x = p.x + nx * off * side + wr(-2, 2), z = p.z + nz * off * side + wr(-2, 2);
       pinePos.push([x, z, terrainHeight(x, z)]);
       if (wr(0, 1) < 0.4) {
@@ -681,6 +682,7 @@ function buildForest() {
   const l2 = paintGeo(new T.ConeGeometry(1.32, 2.4, 7).translate(0, 4.8, 0), 0x2b4a24, 0.1);
   const l3 = paintGeo(new T.ConeGeometry(0.86, 1.9, 7).translate(0, 5.9, 0), 0x315326, 0.1);
   const matTree = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  pinePos.forEach(p => TREES.push([p[0], p[1], 1.9]));
   const mkIM = (geo) => {
     const im = new T.InstancedMesh(geo, matTree, pinePos.length);
     pinePos.forEach((p, i) => {
@@ -749,6 +751,7 @@ function buildForest() {
   const imAt = new T.InstancedMesh(at, matAut, autumnPos.length);
   const imCan = new T.InstancedMesh(canopy, matAut, autumnPos.length * 2);
   const palette = [0xb4562a, 0xcf7a2a, 0xd9a832, 0x9c3a22, 0xc0502c, 0x7d8a35];
+  autumnPos.forEach(p => TREES.push([p[0], p[1], 2.1]));
   autumnPos.forEach((p, i) => {
     const s = wr(0.85, 1.4);
     const m = new T.Matrix4();
@@ -2857,6 +2860,22 @@ let lastFrameMs = 16;
 /* ---------- 카메라 ---------- */
 const _camTarget = new T.Vector3();
 const _camPos = new T.Vector3();
+let camCurDist = CFG.camDist;
+function cameraClearDist(yaw, want) {
+  /* 시선 뒤쪽 나무에 카메라가 끼지 않도록 거리 축소 */
+  const cp = Math.cos(cam.pitch);
+  const dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp;
+  let allow = want;
+  for (let i = 0; i < TREES.length; i++) {
+    const t = TREES[i];
+    const vx = t[0] - _camTarget.x, vz = t[1] - _camTarget.z;
+    const along = vx * dx + vz * dz;
+    if (along <= 2.6 || along > want + 2) continue;
+    const perp = Math.abs(vx * dz - vz * dx);
+    if (perp < t[2]) allow = Math.min(allow, Math.max(4.0, along - t[2] - 0.8));
+  }
+  return allow;
+}
 function updateCamera(dt, titleMode) {
   if (!camera) return;
   if (titleMode) {
@@ -2870,10 +2889,12 @@ function updateCamera(dt, titleMode) {
   if (!player) return;
   _camTarget.set(player.pos.x, player.pos.y + 1.42, player.pos.z);
   const cp = Math.cos(cam.pitch);
+  const allow = cameraClearDist(cam.yaw, cam.dist);
+  camCurDist = lerp(camCurDist, allow, 1 - Math.pow(0.002, dt));
   _camPos.set(
-    _camTarget.x + Math.sin(cam.yaw) * cam.dist * cp,
-    _camTarget.y + Math.sin(cam.pitch) * cam.dist,
-    _camTarget.z + Math.cos(cam.yaw) * cam.dist * cp
+    _camTarget.x + Math.sin(cam.yaw) * camCurDist * cp,
+    _camTarget.y + Math.sin(cam.pitch) * camCurDist,
+    _camTarget.z + Math.cos(cam.yaw) * camCurDist * cp
   );
   const lerpK = 1 - Math.pow(0.0000015, dt);
   camera.position.lerp(_camPos, lerpK);

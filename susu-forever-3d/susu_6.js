@@ -16,6 +16,22 @@ let lastFrameMs = 16;
 /* ---------- 카메라 ---------- */
 const _camTarget = new T.Vector3();
 const _camPos = new T.Vector3();
+let camCurDist = CFG.camDist;
+function cameraClearDist(yaw, want) {
+  /* 시선 뒤쪽 나무에 카메라가 끼지 않도록 거리 축소 */
+  const cp = Math.cos(cam.pitch);
+  const dx = Math.sin(yaw) * cp, dz = Math.cos(yaw) * cp;
+  let allow = want;
+  for (let i = 0; i < TREES.length; i++) {
+    const t = TREES[i];
+    const vx = t[0] - _camTarget.x, vz = t[1] - _camTarget.z;
+    const along = vx * dx + vz * dz;
+    if (along <= 2.6 || along > want + 2) continue;
+    const perp = Math.abs(vx * dz - vz * dx);
+    if (perp < t[2]) allow = Math.min(allow, Math.max(4.0, along - t[2] - 0.8));
+  }
+  return allow;
+}
 function updateCamera(dt, titleMode) {
   if (!camera) return;
   if (titleMode) {
@@ -29,10 +45,12 @@ function updateCamera(dt, titleMode) {
   if (!player) return;
   _camTarget.set(player.pos.x, player.pos.y + 1.42, player.pos.z);
   const cp = Math.cos(cam.pitch);
+  const allow = cameraClearDist(cam.yaw, cam.dist);
+  camCurDist = lerp(camCurDist, allow, 1 - Math.pow(0.002, dt));
   _camPos.set(
-    _camTarget.x + Math.sin(cam.yaw) * cam.dist * cp,
-    _camTarget.y + Math.sin(cam.pitch) * cam.dist,
-    _camTarget.z + Math.cos(cam.yaw) * cam.dist * cp
+    _camTarget.x + Math.sin(cam.yaw) * camCurDist * cp,
+    _camTarget.y + Math.sin(cam.pitch) * camCurDist,
+    _camTarget.z + Math.cos(cam.yaw) * camCurDist * cp
   );
   const lerpK = 1 - Math.pow(0.0000015, dt);
   camera.position.lerp(_camPos, lerpK);
