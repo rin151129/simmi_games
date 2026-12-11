@@ -3620,6 +3620,7 @@ function setupFullscreen() {
   }, true);
   document.addEventListener('fullscreenchange', () => { updateFsBtn(); onResize(); setTimeout(onResize, 140); });
   document.addEventListener('webkitfullscreenchange', () => { updateFsBtn(); onResize(); });
+  if (!fsSupported()) { const b = $('btnFullscreen'); if (b) b.style.display = 'none'; }
   updateFsBtn();
 }
 
