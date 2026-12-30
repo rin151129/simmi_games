@@ -64,17 +64,267 @@
   };
 
   // 출생 지역 — 경도(°E). 동경 135° 대비 경도 보정 = (경도 − 135) × 4분
-  var REGIONS = [
-    { key: 'seoul', name: '서울', lon: 126.9780 },
-    { key: 'incheon', name: '인천', lon: 126.7052 },
-    { key: 'suwon', name: '수원', lon: 127.0170 },
-    { key: 'daejeon', name: '대전', lon: 127.4200 },
-    { key: 'daegu', name: '대구', lon: 128.6000 },
-    { key: 'busan', name: '부산', lon: 129.0750 },
-    { key: 'gwangju', name: '광주', lon: 126.8520 },
-    { key: 'jeju', name: '제주', lon: 126.5320 },
-    { key: 'none', name: '보정 안 함', lon: 135.0 }
+  // 자유 입력(창원, 진주, 부산 해운대, 경남 창원 …)을 부분 일치로 찾기 위한 전국 시·도·시·군·구 표.
+  // 주요 시·도 → 시·군 → 자치구 순. 실제 시청·구청 좌표 기반 동경.
+  var REGION_LIST = [
+    // 특별시·광역시·특별자치시
+    { key: 'seoul', name: '서울', lon: 126.9780, type: 'city', alias: ['서울시', '서울특별시'] },
+    { key: 'seoul-gangnam', name: '서울 강남', lon: 127.0471, type: 'district', alias: ['강남', '강남구'] },
+    { key: 'seoul-gangdong', name: '서울 강동', lon: 127.1460, type: 'district', alias: ['강동', '강동구'] },
+    { key: 'seoul-gangbuk', name: '서울 강북', lon: 127.0250, type: 'district', alias: ['강북', '강북구'] },
+    { key: 'seoul-gangseo', name: '서울 강서', lon: 126.8220, type: 'district', alias: ['강서', '강서구'] },
+    { key: 'seoul-gwanak', name: '서울 관악', lon: 126.9510, type: 'district', alias: ['관악', '관악구'] },
+    { key: 'seoul-gwangjin', name: '서울 광진', lon: 127.0820, type: 'district', alias: ['광진', '광진구'] },
+    { key: 'seoul-guro', name: '서울 구로', lon: 126.8870, type: 'district', alias: ['구로', '구로구'] },
+    { key: 'seoul-geumcheon', name: '서울 금천', lon: 126.9020, type: 'district', alias: ['금천', '금천구'] },
+    { key: 'seoul-nowon', name: '서울 노원', lon: 127.0750, type: 'district', alias: ['노원', '노원구'] },
+    { key: 'seoul-dobong', name: '서울 도봉', lon: 127.0470, type: 'district', alias: ['도봉', '도봉구'] },
+    { key: 'seoul-dongdaemun', name: '서울 동대문', lon: 127.0400, type: 'district', alias: ['동대문', '동대문구'] },
+    { key: 'seoul-dongjak', name: '서울 동작', lon: 126.9510, type: 'district', alias: ['동작', '동작구'] },
+    { key: 'seoul-mapo', name: '서울 마포', lon: 126.9010, type: 'district', alias: ['마포', '마포구'] },
+    { key: 'seoul-seodaemun', name: '서울 서대문', lon: 126.9360, type: 'district', alias: ['서대문', '서대문구'] },
+    { key: 'seoul-seocho', name: '서울 서초', lon: 127.0320, type: 'district', alias: ['서초', '서초구'] },
+    { key: 'seoul-seongdong', name: '서울 성동', lon: 127.0360, type: 'district', alias: ['성동', '성동구'] },
+    { key: 'seoul-seongbuk', name: '서울 성북', lon: 127.0200, type: 'district', alias: ['성북', '성북구'] },
+    { key: 'seoul-songpa', name: '서울 송파', lon: 127.1050, type: 'district', alias: ['송파', '송파구'] },
+    { key: 'seoul-yangcheon', name: '서울 양천', lon: 126.8660, type: 'district', alias: ['양천', '양천구'] },
+    { key: 'seoul-yeongdeungpo', name: '서울 영등포', lon: 126.8960, type: 'district', alias: ['영등포', '영등포구'] },
+    { key: 'seoul-yongsan', name: '서울 용산', lon: 126.9810, type: 'district', alias: ['용산', '용산구'] },
+    { key: 'seoul-eunpyeong', name: '서울 은평', lon: 126.9290, type: 'district', alias: ['은평', '은평구'] },
+    { key: 'seoul-jongno', name: '서울 종로', lon: 126.9830, type: 'district', alias: ['종로', '종로구'] },
+    { key: 'seoul-jung', name: '서울 중구', lon: 126.9970, type: 'district', alias: ['중구'] },
+    { key: 'seoul-jungnang', name: '서울 중랑', lon: 127.0930, type: 'district', alias: ['중랑', '중랑구'] },
+    { key: 'incheon', name: '인천', lon: 126.7052, type: 'city', alias: ['인천시', '인천광역시'] },
+    { key: 'incheon-bupyeong', name: '인천 부평', lon: 126.7230, type: 'district', alias: ['부평', '부평구'] },
+    { key: 'incheon-namdong', name: '인천 남동', lon: 126.7310, type: 'district', alias: ['남동', '남동구'] },
+    { key: 'incheon-yeonsu', name: '인천 연수', lon: 126.6580, type: 'district', alias: ['연수', '연수구', '송도'] },
+    { key: 'incheon-gyeyang', name: '인천 계양', lon: 126.7380, type: 'district', alias: ['계양', '계양구'] },
+    { key: 'busan', name: '부산', lon: 129.0750, type: 'city', alias: ['부산시', '부산광역시'] },
+    { key: 'busan-haeundae', name: '부산 해운대', lon: 129.1600, type: 'district', alias: ['해운대', '해운대구'] },
+    { key: 'busan-suyeong', name: '부산 수영', lon: 129.1130, type: 'district', alias: ['수영', '수영구', '광안리'] },
+    { key: 'busan-saha', name: '부산 사하', lon: 128.9770, type: 'district', alias: ['사하', '사하구'] },
+    { key: 'busan-jin', name: '부산 부산진', lon: 129.0530, type: 'district', alias: ['부산진', '부산진구', '서면'] },
+    { key: 'busan-dongnae', name: '부산 동래', lon: 129.0850, type: 'district', alias: ['동래', '동래구'] },
+    { key: 'busan-nam', name: '부산 남구', lon: 129.0860, type: 'district', alias: ['남구'] },
+    { key: 'busan-geumjeong', name: '부산 금정', lon: 129.0920, type: 'district', alias: ['금정', '금정구'] },
+    { key: 'busan-gijang', name: '부산 기장', lon: 129.2220, type: 'district', alias: ['기장', '기장군'] },
+    { key: 'daegu', name: '대구', lon: 128.6000, type: 'city', alias: ['대구시', '대구광역시'] },
+    { key: 'daegu-suseong', name: '대구 수성', lon: 128.6310, type: 'district', alias: ['수성', '수성구'] },
+    { key: 'daegu-dalseo', name: '대구 달서', lon: 128.5330, type: 'district', alias: ['달서', '달서구'] },
+    { key: 'daegu-buk', name: '대구 북구', lon: 128.5820, type: 'district', alias: ['북구'] },
+    { key: 'gwangju', name: '광주', lon: 126.8520, type: 'city', alias: ['광주시', '광주광역시'] },
+    { key: 'gwangju-buk', name: '광주 북구', lon: 126.9100, type: 'district', alias: ['북구'] },
+    { key: 'gwangju-gwangsan', name: '광주 광산', lon: 126.7930, type: 'district', alias: ['광산', '광산구'] },
+    { key: 'gwangju-seo', name: '광주 서구', lon: 126.8900, type: 'district', alias: ['서구'] },
+    { key: 'daejeon', name: '대전', lon: 127.4200, type: 'city', alias: ['대전시', '대전광역시'] },
+    { key: 'daejeon-yuseong', name: '대전 유성', lon: 127.3560, type: 'district', alias: ['유성', '유성구'] },
+    { key: 'daejeon-seo', name: '대전 서구', lon: 127.3840, type: 'district', alias: ['서구'] },
+    { key: 'ulsan', name: '울산', lon: 129.3110, type: 'city', alias: ['울산시', '울산광역시'] },
+    { key: 'ulsan-nam', name: '울산 남구', lon: 129.3300, type: 'district', alias: ['남구'] },
+    { key: 'ulsan-jung', name: '울산 중구', lon: 129.3320, type: 'district', alias: ['중구'] },
+    { key: 'ulsan-buk', name: '울산 북구', lon: 129.3610, type: 'district', alias: ['북구'] },
+    { key: 'sejong', name: '세종', lon: 127.2900, type: 'city', alias: ['세종시', '세종특별자치시'] },
+    // 경기
+    { key: 'suwon', name: '수원', lon: 127.0170, type: 'city', alias: ['수원시'] },
+    { key: 'seongnam', name: '성남', lon: 127.1370, type: 'city', alias: ['성남시'] },
+    { key: 'seongnam-bundang', name: '성남 분당', lon: 127.1230, type: 'district', alias: ['분당', '분당구'] },
+    { key: 'yongin', name: '용인', lon: 127.1780, type: 'city', alias: ['용인시'] },
+    { key: 'yongin-suji', name: '용인 수지', lon: 127.1000, type: 'district', alias: ['수지', '수지구'] },
+    { key: 'goyang', name: '고양', lon: 126.8350, type: 'city', alias: ['고양시'] },
+    { key: 'goyang-ilsan', name: '고양 일산', lon: 126.7700, type: 'district', alias: ['일산'] },
+    { key: 'hwaseong', name: '화성', lon: 126.8310, type: 'city', alias: ['화성시'] },
+    { key: 'hwaseong-dongtan', name: '화성 동탄', lon: 127.0700, type: 'district', alias: ['동탄'] },
+    { key: 'bucheon', name: '부천', lon: 126.7820, type: 'city', alias: ['부천시'] },
+    { key: 'anyang', name: '안양', lon: 126.9570, type: 'city', alias: ['안양시'] },
+    { key: 'ansan', name: '안산', lon: 126.8300, type: 'city', alias: ['안산시'] },
+    { key: 'namyangju', name: '남양주', lon: 127.2160, type: 'city', alias: ['남양주시'] },
+    { key: 'pyeongtaek', name: '평택', lon: 127.1130, type: 'city', alias: ['평택시'] },
+    { key: 'paju', name: '파주', lon: 126.7800, type: 'city', alias: ['파주시'] },
+    { key: 'uijeongbu', name: '의정부', lon: 127.0340, type: 'city', alias: ['의정부시'] },
+    { key: 'gimpo', name: '김포', lon: 126.7150, type: 'city', alias: ['김포시'] },
+    { key: 'gwangmyeong', name: '광명', lon: 126.8650, type: 'city', alias: ['광명시'] },
+    { key: 'siheung', name: '시흥', lon: 126.8030, type: 'city', alias: ['시흥시'] },
+    { key: 'gunpo', name: '군포', lon: 126.9350, type: 'city', alias: ['군포시'] },
+    { key: 'osan', name: '오산', lon: 127.0770, type: 'city', alias: ['오산시'] },
+    { key: 'icheon', name: '이천', lon: 127.4350, type: 'city', alias: ['이천시'] },
+    { key: 'yangju', name: '양주', lon: 127.0450, type: 'city', alias: ['양주시'] },
+    { key: 'guri', name: '구리', lon: 127.1300, type: 'city', alias: ['구리시'] },
+    { key: 'anseong', name: '안성', lon: 127.2800, type: 'city', alias: ['안성시'] },
+    { key: 'pocheon', name: '포천', lon: 127.2010, type: 'city', alias: ['포천시'] },
+    { key: 'hanam', name: '하남', lon: 127.2150, type: 'city', alias: ['하남시'] },
+    { key: 'dongducheon', name: '동두천', lon: 127.0610, type: 'city', alias: ['동두천시'] },
+    { key: 'yeoju', name: '여주', lon: 127.4850, type: 'city', alias: ['여주시'] },
+    { key: 'gwacheon', name: '과천', lon: 126.9880, type: 'city', alias: ['과천시'] },
+    { key: 'yangpyeong', name: '양평', lon: 127.4900, type: 'county', alias: ['양평군'] },
+    { key: 'gapyeong', name: '가평', lon: 127.5100, type: 'county', alias: ['가평군'] },
+    { key: 'yeoncheon', name: '연천', lon: 127.0750, type: 'county', alias: ['연천군'] },
+    // 강원
+    { key: 'chuncheon', name: '춘천', lon: 127.7350, type: 'city', alias: ['춘천시'] },
+    { key: 'wonju', name: '원주', lon: 127.9200, type: 'city', alias: ['원주시'] },
+    { key: 'gangneung', name: '강릉', lon: 128.8760, type: 'city', alias: ['강릉시'] },
+    { key: 'sokcho', name: '속초', lon: 128.5900, type: 'city', alias: ['속초시'] },
+    { key: 'donghae', name: '동해', lon: 129.1140, type: 'city', alias: ['동해시'] },
+    { key: 'samcheok', name: '삼척', lon: 129.1650, type: 'city', alias: ['삼척시'] },
+    { key: 'taebaek', name: '태백', lon: 128.9860, type: 'city', alias: ['태백시'] },
+    { key: 'hongcheon', name: '홍천', lon: 127.8890, type: 'county', alias: ['홍천군'] },
+    { key: 'cheorwon', name: '철원', lon: 127.3130, type: 'county', alias: ['철원군'] },
+    { key: 'pyeongchang', name: '평창', lon: 128.3900, type: 'county', alias: ['평창군'] },
+    { key: 'jeongseon', name: '정선', lon: 128.6600, type: 'county', alias: ['정선군'] },
+    { key: 'inje', name: '인제', lon: 128.1900, type: 'county', alias: ['인제군'] },
+    { key: 'yanggu', name: '양구', lon: 127.9900, type: 'county', alias: ['양구군'] },
+    { key: 'hwacheon', name: '화천', lon: 127.7100, type: 'county', alias: ['화천군'] },
+    { key: 'yangyang', name: '양양', lon: 128.6200, type: 'county', alias: ['양양군'] },
+    { key: 'yeongwol', name: '영월', lon: 128.4600, type: 'county', alias: ['영월군'] },
+    // 충북
+    { key: 'cheongju', name: '청주', lon: 127.4890, type: 'city', alias: ['청주시'] },
+    { key: 'chungju', name: '충주', lon: 127.9260, type: 'city', alias: ['충주시'] },
+    { key: 'jecheon', name: '제천', lon: 128.1910, type: 'city', alias: ['제천시'] },
+    { key: 'boeun', name: '보은', lon: 127.7200, type: 'county', alias: ['보은군'] },
+    { key: 'okcheon', name: '옥천', lon: 127.5700, type: 'county', alias: ['옥천군'] },
+    { key: 'yeongdong', name: '영동', lon: 127.7800, type: 'county', alias: ['영동군'] },
+    { key: 'jincheon', name: '진천', lon: 127.4300, type: 'county', alias: ['진천군'] },
+    { key: 'eumseong', name: '음성', lon: 127.6900, type: 'county', alias: ['음성군'] },
+    { key: 'goesan', name: '괴산', lon: 127.7900, type: 'county', alias: ['괴산군'] },
+    { key: 'danyang', name: '단양', lon: 128.3600, type: 'county', alias: ['단양군'] },
+    { key: 'jeungpyeong', name: '증평', lon: 127.5800, type: 'county', alias: ['증평군'] },
+    // 충남
+    { key: 'cheonan', name: '천안', lon: 127.1520, type: 'city', alias: ['천안시'] },
+    { key: 'gongju', name: '공주', lon: 127.1200, type: 'city', alias: ['공주시'] },
+    { key: 'asan', name: '아산', lon: 127.0050, type: 'city', alias: ['아산시'] },
+    { key: 'seosan', name: '서산', lon: 126.4500, type: 'city', alias: ['서산시'] },
+    { key: 'nonsan', name: '논산', lon: 127.1000, type: 'city', alias: ['논산시'] },
+    { key: 'dangjin', name: '당진', lon: 126.6300, type: 'city', alias: ['당진시'] },
+    { key: 'geumsan', name: '금산', lon: 127.4900, type: 'county', alias: ['금산군'] },
+    { key: 'buyeo', name: '부여', lon: 126.9100, type: 'county', alias: ['부여군'] },
+    { key: 'seocheon', name: '서천', lon: 126.6900, type: 'county', alias: ['서천군'] },
+    { key: 'cheongyang', name: '청양', lon: 126.8000, type: 'county', alias: ['청양군'] },
+    { key: 'hongseong', name: '홍성', lon: 126.6600, type: 'county', alias: ['홍성군'] },
+    { key: 'yesan', name: '예산', lon: 126.8500, type: 'county', alias: ['예산군'] },
+    { key: 'taean', name: '태안', lon: 126.3000, type: 'county', alias: ['태안군'] },
+    { key: 'gyeryong', name: '계룡', lon: 127.2500, type: 'city', alias: ['계룡시'] },
+    // 전북
+    { key: 'jeonju', name: '전주', lon: 127.1480, type: 'city', alias: ['전주시'] },
+    { key: 'iksan', name: '익산', lon: 126.9580, type: 'city', alias: ['익산시'] },
+    { key: 'gunsan', name: '군산', lon: 126.7370, type: 'city', alias: ['군산시'] },
+    { key: 'jeongeup', name: '정읍', lon: 126.8560, type: 'city', alias: ['정읍시'] },
+    { key: 'namwon', name: '남원', lon: 127.3900, type: 'city', alias: ['남원시'] },
+    { key: 'gimje', name: '김제', lon: 126.8800, type: 'city', alias: ['김제시'] },
+    { key: 'wanju', name: '완주', lon: 127.1500, type: 'county', alias: ['완주군'] },
+    { key: 'gochang', name: '고창', lon: 126.7050, type: 'county', alias: ['고창군'] },
+    { key: 'buan', name: '부안', lon: 126.7300, type: 'county', alias: ['부안군'] },
+    { key: 'sunchang', name: '순창', lon: 127.1400, type: 'county', alias: ['순창군'] },
+    { key: 'jinan', name: '진안', lon: 127.4300, type: 'county', alias: ['진안군'] },
+    { key: 'jangsu', name: '장수', lon: 127.5200, type: 'county', alias: ['장수군'] },
+    { key: 'imsil', name: '임실', lon: 127.2800, type: 'county', alias: ['임실군'] },
+    { key: 'muju', name: '무주', lon: 127.6600, type: 'county', alias: ['무주군'] },
+    // 전남
+    { key: 'mokpo', name: '목포', lon: 126.3920, type: 'city', alias: ['목포시'] },
+    { key: 'yeosu', name: '여수', lon: 127.6620, type: 'city', alias: ['여수시'] },
+    { key: 'suncheon', name: '순천', lon: 127.4870, type: 'city', alias: ['순천시'] },
+    { key: 'naju', name: '나주', lon: 126.7100, type: 'city', alias: ['나주시'] },
+    { key: 'gwangyang', name: '광양', lon: 127.6960, type: 'city', alias: ['광양시'] },
+    { key: 'damyang', name: '담양', lon: 126.9900, type: 'county', alias: ['담양군'] },
+    { key: 'gokseong', name: '곡성', lon: 127.2900, type: 'county', alias: ['곡성군'] },
+    { key: 'gurye', name: '구례', lon: 127.4600, type: 'county', alias: ['구례군'] },
+    { key: 'goheung', name: '고흥', lon: 127.2800, type: 'county', alias: ['고흥군'] },
+    { key: 'boseong', name: '보성', lon: 127.0800, type: 'county', alias: ['보성군'] },
+    { key: 'hwasun', name: '화순', lon: 126.9900, type: 'county', alias: ['화순군'] },
+    { key: 'jangheung', name: '장흥', lon: 126.9100, type: 'county', alias: ['장흥군'] },
+    { key: 'gangjin', name: '강진', lon: 126.7700, type: 'county', alias: ['강진군'] },
+    { key: 'haenam', name: '해남', lon: 126.6000, type: 'county', alias: ['해남군'] },
+    { key: 'yeongam', name: '영암', lon: 126.7000, type: 'county', alias: ['영암군'] },
+    { key: 'muan', name: '무안', lon: 126.4800, type: 'county', alias: ['무안군'] },
+    { key: 'hampyeong', name: '함평', lon: 126.5200, type: 'county', alias: ['함평군'] },
+    { key: 'yeonggwang', name: '영광', lon: 126.5100, type: 'county', alias: ['영광군'] },
+    { key: 'jangseong', name: '장성', lon: 126.7900, type: 'county', alias: ['장성군'] },
+    { key: 'wando', name: '완도', lon: 126.7500, type: 'county', alias: ['완도군'] },
+    { key: 'jindo', name: '진도', lon: 126.2600, type: 'county', alias: ['진도군'] },
+    { key: 'sinan', name: '신안', lon: 126.1100, type: 'county', alias: ['신안군'] },
+    // 경북
+    { key: 'pohang', name: '포항', lon: 129.3650, type: 'city', alias: ['포항시'] },
+    { key: 'gyeongju', name: '경주', lon: 129.2240, type: 'city', alias: ['경주시'] },
+    { key: 'gimcheon', name: '김천', lon: 128.1140, type: 'city', alias: ['김천시'] },
+    { key: 'andong', name: '안동', lon: 128.7290, type: 'city', alias: ['안동시'] },
+    { key: 'gumi', name: '구미', lon: 128.3440, type: 'city', alias: ['구미시'] },
+    { key: 'yeongju', name: '영주', lon: 128.6260, type: 'city', alias: ['영주시'] },
+    { key: 'yeongcheon', name: '영천', lon: 128.9400, type: 'city', alias: ['영천시'] },
+    { key: 'sangju', name: '상주', lon: 128.1600, type: 'city', alias: ['상주시'] },
+    { key: 'mungyeong', name: '문경', lon: 128.1900, type: 'city', alias: ['문경시'] },
+    { key: 'gyeongsan', name: '경산', lon: 128.7400, type: 'city', alias: ['경산시'] },
+    { key: 'chilgok', name: '칠곡', lon: 128.4000, type: 'county', alias: ['칠곡군'] },
+    { key: 'yecheon', name: '예천', lon: 128.4500, type: 'county', alias: ['예천군'] },
+    { key: 'bonghwa', name: '봉화', lon: 128.7300, type: 'county', alias: ['봉화군'] },
+    { key: 'uljin', name: '울진', lon: 129.4000, type: 'county', alias: ['울진군'] },
+    { key: 'yeongdeok', name: '영덕', lon: 129.3700, type: 'county', alias: ['영덕군'] },
+    { key: 'cheongsong', name: '청송', lon: 129.0600, type: 'county', alias: ['청송군'] },
+    { key: 'yeongyang', name: '영양', lon: 129.1100, type: 'county', alias: ['영양군'] },
+    { key: 'uiseong', name: '의성', lon: 128.7000, type: 'county', alias: ['의성군'] },
+    { key: 'gunwi', name: '군위', lon: 128.5700, type: 'county', alias: ['군위군'] },
+    // 경남
+    { key: 'changwon', name: '창원', lon: 128.6811, type: 'city', alias: ['창원시', '마산', '진해'] },
+    { key: 'gimhae', name: '김해', lon: 128.8890, type: 'city', alias: ['김해시'] },
+    { key: 'jinju', name: '진주', lon: 128.0840, type: 'city', alias: ['진주시'] },
+    { key: 'yangsan', name: '양산', lon: 129.0340, type: 'city', alias: ['양산시'] },
+    { key: 'geoje', name: '거제', lon: 128.6220, type: 'city', alias: ['거제시'] },
+    { key: 'tongyeong', name: '통영', lon: 128.4330, type: 'city', alias: ['통영시'] },
+    { key: 'sacheon', name: '사천', lon: 128.0640, type: 'city', alias: ['사천시'] },
+    { key: 'miryang', name: '밀양', lon: 128.7470, type: 'city', alias: ['밀양시'] },
+    { key: 'haman', name: '함안', lon: 128.4070, type: 'county', alias: ['함안군'] },
+    { key: 'changnyeong', name: '창녕', lon: 128.4930, type: 'county', alias: ['창녕군'] },
+    { key: 'goseong-gn', name: '고성 경남', lon: 128.3230, type: 'county', alias: ['경남 고성', '고성군'] },
+    { key: 'namhae', name: '남해', lon: 127.8920, type: 'county', alias: ['남해군'] },
+    { key: 'hadong', name: '하동', lon: 127.7500, type: 'county', alias: ['하동군'] },
+    { key: 'sancheong', name: '산청', lon: 127.8700, type: 'county', alias: ['산청군'] },
+    { key: 'hamyang', name: '함양', lon: 127.7250, type: 'county', alias: ['함양군'] },
+    { key: 'geochang', name: '거창', lon: 127.9100, type: 'county', alias: ['거창군'] },
+    { key: 'hapcheon', name: '합천', lon: 128.1680, type: 'county', alias: ['합천군'] },
+    { key: 'uiryeong', name: '의령', lon: 128.2600, type: 'county', alias: ['의령군'] },
+    // 제주
+    { key: 'jeju', name: '제주', lon: 126.5320, type: 'city', alias: ['제주시', '제주도', '제주특별자치도'] },
+    { key: 'seogwipo', name: '서귀포', lon: 126.5600, type: 'city', alias: ['서귀포시'] },
+    { key: 'jeju-aewol', name: '제주 애월', lon: 126.3300, type: 'district', alias: ['애월'] },
+    // 보정 안 함
+    { key: 'none', name: '보정 안 함', lon: 135.0, type: 'none', alias: [] }
   ];
+  // 기존 9개 도시 키 호환 (REGIONS)
+  var REGIONS = REGION_LIST.filter(function (r) {
+    return ['seoul', 'incheon', 'suwon', 'daejeon', 'daegu', 'busan', 'gwangju', 'jeju', 'none'].indexOf(r.key) >= 0;
+  });
+  var SEOUL_ENTRY = REGION_LIST[0];
+
+  function normRegionText(t) {
+    return String(t == null ? '' : t).toLowerCase().replace(/\s+/g, '').replace(/[()（）,.:;\-·ㆍ_]/g, '');
+  }
+  function mkRegion(e, raw, fallback, reason) {
+    var corr = (e.lon - 135.0) * 4;
+    return {
+      key: e.key, name: e.name, lon: e.lon, corr: corr, none: e.key === 'none',
+      matched: !fallback, fallback: !!fallback, fallbackReason: reason || '', query: raw == null ? '' : String(raw).trim()
+    };
+  }
+  // 자유 입력 → 지역. 키(seoul …) · '보정 안 함' · 부분 일치 모두 지원.
+  function resolveRegion(query) {
+    var raw = String(query == null ? '' : query).trim();
+    if (raw === 'none' || /^보정\s*안\s*함$/.test(raw)) return mkRegion(REGION_LIST[REGION_LIST.length - 1], raw, false, '');
+    for (var i = 0; i < REGION_LIST.length; i++) if (REGION_LIST[i].key === raw) return mkRegion(REGION_LIST[i], raw, false, '');
+    var norm = normRegionText(raw);
+    if (!norm) return mkRegion(SEOUL_ENTRY, raw, true, 'blank');
+    var best = null, bestLen = 0;
+    REGION_LIST.forEach(function (r) {
+      if (r.type === 'none') return;
+      // 시·도 이름은 짧은 이름으로 비교해, 구·군 이름이 더 구체적으로 들어 있으면 구·군이 이기게 한다.
+      var keys = [r.name].concat(r.type === 'district' || r.type === 'county' ? (r.alias || []) : []);
+      keys.forEach(function (k) {
+        var nk = normRegionText(k);
+        if (nk.length < 2 || norm.indexOf(nk) < 0) return;
+        if (nk.length > bestLen || (nk.length === bestLen && best && best.type !== 'district' && r.type === 'district')) {
+          best = r; bestLen = nk.length;
+        }
+      });
+    });
+    if (best) return mkRegion(best, raw, false, '');
+    return mkRegion(SEOUL_ENTRY, raw, true, 'notfound');
+  }
 
   // 2027 정미년 월운 절입 구간 (한국천문연구원·lunar-javascript 절기표와 일치)
   var MONTH_META = [
@@ -528,7 +778,7 @@
     var timeKnown = inp.hour !== null && inp.hour !== undefined && inp.hour !== '';
     var hh = timeKnown ? +inp.hour : 12;
     var mi = timeKnown ? (+inp.minute || 0) : 0;
-    var region = REGIONS.filter(function (r) { return r.key === inp.region; })[0] || REGIONS[0];
+    var region = resolveRegion(inp.regionNone ? '보정 안 함' : inp.region);
 
     if (!(y >= 1940 && y <= 2015)) throw new Error('출생 연도는 1940년부터 2015년 사이로 골라 주세요.');
     if (mo < 1 || mo > 12) throw new Error('출생 월을 다시 확인해 주세요.');
@@ -554,11 +804,15 @@
     var solar = { y: solarY, m: solarM, d: solarD };
     var solarText = solarY + '년 ' + solarM + '월 ' + solarD + '일 ' + weekdayKR(solarY, solarM, solarD);
 
-    // 진태양시 보정
-    var tst = { applied: false, lon: region.lon, regionName: region.name, meridianCorr: 0, eot: 0, trueSolarText: null, dateShift: 0 };
+    // 진태양시 보정 — 사용자가 적은 지역을 해석한 결과를 함께 남김
+    var tst = {
+      applied: false, lon: region.lon, regionName: region.name, meridianCorr: 0, eot: 0, trueSolarText: null, dateShift: 0,
+      regionKey: region.key, regionQuery: region.query, regionMatched: region.matched, regionFallback: region.fallback,
+      regionFallbackReason: region.fallbackReason, regionNone: region.none, corrMin: region.corr
+    };
     var mainSolar = solar, mainH = hh, mainM = mi;
-    if (timeKnown && region.key !== 'none') {
-      var meridian = (region.lon - 135.0) * 4.0;
+    if (timeKnown && !region.none) {
+      var meridian = region.corr;
       var eot = eotNoaa(solarY, solarM, solarD);
       var total = hh * 60 + mi + meridian + eot;
       var rounded = Math.floor(total + 0.5 + 1e-9);
@@ -566,11 +820,11 @@
       var cmin = ((rounded % 1440) + 1440) % 1440;
       mainSolar = addDays(solarY, solarM, solarD, dayShift);
       mainH = Math.floor(cmin / 60); mainM = cmin % 60;
-      tst = {
-        applied: true, lon: region.lon, regionName: region.name, meridianCorr: r1(meridian), eot: r1(eot),
-        trueSolarText: mainSolar.y + '년 ' + mainSolar.m + '월 ' + mainSolar.d + '일 ' + pad2(mainH) + '시 ' + pad2(mainM) + '분',
-        dateShift: dayShift
-      };
+      tst.applied = true;
+      tst.meridianCorr = r1(meridian);
+      tst.eot = r1(eot);
+      tst.trueSolarText = mainSolar.y + '년 ' + mainSolar.m + '월 ' + mainSolar.d + '일 ' + pad2(mainH) + '시 ' + pad2(mainM) + '분';
+      tst.dateShift = dayShift;
     }
 
     var chart = buildChart(mainSolar, mainH, mainM, timeKnown, false);
@@ -616,7 +870,7 @@
         name: (inp.name || '').trim(), gender: gender, genderKr: gender === 'male' ? '남성' : '여성',
         calendar: calendar, year: y, month: mo, day: d,
         hour: timeKnown ? hh : null, minute: timeKnown ? mi : null, timeKnown: timeKnown,
-        region: region.key, regionName: region.name
+        region: region.key, regionName: region.name, regionQuery: region.query, regionFallback: region.fallback
       },
       solar: solar, solarText: solarText, lunarText: lunarText,
       tst: tst, chart: chart, altChart: altChart,
@@ -634,6 +888,8 @@
     tenGod: tenGod,
     stageOf: stageOf,
     REGIONS: REGIONS,
+    REGION_LIST: REGION_LIST,
+    resolveRegion: resolveRegion,
     MONTH_META: MONTH_META,
     GAN_KR: GAN_KR, ZHI_KR: ZHI_KR, EL_KR: EL_KR, EL_NAME: EL_NAME,
     STAGE_KR: STAGE_KR, TEN_SHORT: TEN_SHORT, TEN_GROUP: TEN_GROUP,

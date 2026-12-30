@@ -66,6 +66,7 @@ button { font-family: inherit; cursor: pointer; }
 .lp-sub { font-family: var(--serif); font-weight: 500; font-size: 14.5px; line-height: 1.75; color: var(--ink2); margin-top: 12px; }
 .lp-badges { display: flex; justify-content: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .lp-badge { font-size: 12px; color: var(--ink2); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; letter-spacing: 0; }
+.lp-note { margin: 14px auto 0; max-width: 290px; font-size: 11.5px; line-height: 1.65; color: var(--muted); letter-spacing: -0.01em; }
 
 .privacy {
   margin: 0 22px; display: flex; gap: 10px; align-items: flex-start;
@@ -110,6 +111,10 @@ button { font-family: inherit; cursor: pointer; }
 .chk input:checked + span::before { background: var(--burgundy); border-color: var(--burgundy); box-shadow: inset 0 0 0 3px #fff; }
 .form-err { margin-top: 14px; background: var(--burgundy-t); color: #5A2A2C; border-radius: 10px; padding: 11px 13px; font-size: 14px; line-height: 1.55; }
 .form-note { margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--muted); letter-spacing: 0; }
+.f-hint { margin-top: 7px; font-size: 11.5px; line-height: 1.55; color: var(--sage); letter-spacing: -0.01em; min-height: 18px; }
+.f-hint.warn { color: var(--burgundy); }
+.f-row.region-off .f-input { opacity: .45; }
+.f-input[disabled] { background: #F4F0E8; color: var(--muted); }
 .btn { border: 0; background: none; font-family: inherit; }
 .btn.primary {
   display: block; width: 100%; height: 56px; border-radius: 13px; background: var(--burgundy); color: #FAF7F2;
@@ -221,6 +226,7 @@ button { font-family: inherit; cursor: pointer; }
 .cover-en { font-family: 'Cormorant Garamond', var(--serif); font-style: italic; font-size: 15px; color: var(--gold-d); margin-top: 12px; letter-spacing: 0.03em; }
 .cover-name { margin-top: auto; padding-top: 40px; font-family: var(--serif); font-weight: 600; font-size: 17px; letter-spacing: 0.08em; }
 .cover-foot { font-size: 10px; color: var(--muted); letter-spacing: 0.12em; margin-top: 8px; }
+.cover-note { margin-top: 14px; max-width: 290px; font-size: 11px; line-height: 1.65; color: #877D70; letter-spacing: -0.01em; }
 
 /* 원본표 */
 .p-sub { font-size: 11.5px; color: var(--muted); margin-top: 7px; letter-spacing: 0.01em; line-height: 1.55; }
@@ -243,7 +249,7 @@ button { font-family: inherit; cursor: pointer; }
 .el-cap span { text-align: right; line-height: 1.4; }
 .el-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .el-row .nm { width: 16px; font-family: var(--serif); font-weight: 600; font-size: 13px; color: var(--ink); text-align: center; flex: none; }
-.el-row .nm.god-nm { width: 34px; font-family: var(--sans); font-size: 12px; letter-spacing: -0.02em; }
+.el-row .nm.god-nm { width: 78px; font-family: var(--sans); font-size: 11.5px; letter-spacing: -0.02em; text-align: left; white-space: nowrap; }
 .el-row .track { flex: 1; height: 7px; background: var(--line2); border-radius: 4px; overflow: hidden; min-width: 0; }
 .el-row .track i { display: block; height: 100%; border-radius: 4px; background: var(--gold); }
 .el-row.top .track i { background: var(--sage); }
@@ -470,7 +476,8 @@ button { font-family: inherit; cursor: pointer; }
 .card.closing .c-body { margin-top: 20px; }
 .card.closing .c-body p { font-size: 15.5px; line-height: 1.85; color: #CFC7BA; }
 .card.closing .c-body p + p { margin-top: 12px; }
-.card.closing .disc { margin-top: 22px; font-size: 10.5px; line-height: 1.65; color: #948B7E; letter-spacing: 0; }
+.card.closing .test-note { margin-top: 24px; padding: 12px 14px; border-radius: 10px; background: rgba(250, 244, 232, .07); border: 1px solid rgba(200, 176, 138, .3); font-size: 12px; line-height: 1.65; color: #E4DCCE; letter-spacing: -0.01em; }
+.card.closing .disc { margin-top: 16px; font-size: 10.5px; line-height: 1.65; color: #948B7E; letter-spacing: 0; }
 .card.closing .end-actions { margin-top: 20px; }
 .card.closing .btn.ghost { background: rgba(250, 247, 242, .06); border-color: rgba(200, 176, 138, .35); color: #F4EFE5; }
 

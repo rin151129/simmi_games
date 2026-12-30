@@ -22,7 +22,7 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   function initForm() {
-    var ySel = $('#fYear'), mSel = $('#fMonth'), dSel = $('#fDay'), hSel = $('#fHour'), miSel = $('#fMinute'), rSel = $('#fRegion');
+    var ySel = $('#fYear'), mSel = $('#fMonth'), dSel = $('#fDay'), hSel = $('#fHour'), miSel = $('#fMinute'), rInp = $('#fRegion');
     for (var y = 1940; y <= 2015; y++) addOpt(ySel, y, y + '년');
     ySel.value = '1990';
     for (var m = 1; m <= 12; m++) addOpt(mSel, m, m + '월');
@@ -31,12 +31,23 @@
     hSel.value = '12';
     for (var mi = 0; mi < 60; mi++) addOpt(miSel, mi, mi + '분');
     miSel.value = '0';
-    SajuEngine.REGIONS.forEach(function (r) {
-      var corr = Math.round((r.lon - 135) * 4);
-      var label = r.key === 'none' ? '보정 안 함 · 0분' : r.name + ' · ' + (corr < 0 ? '−' : '+') + Math.abs(corr) + '분';
-      addOpt(rSel, r.key, label);
+    // 태어난 지역: 전국 시·도·시·군·구 자동완성 + 자유 입력
+    var dl = $('#regionList');
+    if (dl && SajuEngine.REGION_LIST) {
+      SajuEngine.REGION_LIST.forEach(function (r) {
+        if (r.key === 'none') return;
+        var o = document.createElement('option');
+        o.value = r.name; dl.appendChild(o);
+      });
+    }
+    rInp.value = '서울';
+    updateRegionHint();
+    rInp.addEventListener('input', updateRegionHint);
+    $('#fRegionNone').addEventListener('change', function (e) {
+      rInp.disabled = e.target.checked;
+      rInp.parentNode.classList.toggle('region-off', e.target.checked);
+      updateRegionHint();
     });
-    rSel.value = 'seoul';
 
     rebuildDays('15');
 
@@ -103,6 +114,26 @@
     o.value = String(val); o.textContent = text; sel.appendChild(o);
   }
 
+  // 입력한 지역이 어디로 보정되는지 바로 보여 주는 안내
+  function updateRegionHint() {
+    var hint = $('#regionHint'), none = $('#fRegionNone').checked;
+    if (!hint) return;
+    hint.classList.remove('warn');
+    if (none) { hint.textContent = '한국 표준시 그대로 풀어요. 지역에 따른 시각 보정을 하지 않아요.'; return; }
+    var q = $('#fRegion').value.trim();
+    var r = SajuEngine.resolveRegion(q);
+    if (r.none) { hint.textContent = '한국 표준시 그대로 풀어요. 지역에 따른 시각 보정을 하지 않아요.'; return; }
+    if (r.fallback) {
+      if (!q) { hint.textContent = '비워 두면 서울 기준으로 보정해요. 도시 이름을 적으면 그곳 기준으로 바꿔요.'; return; }
+      hint.textContent = '입력하신 지역을 찾지 못했어요. 이대로면 서울 기준으로 보정돼요.';
+      hint.classList.add('warn');
+      return;
+    }
+    var corr = Math.round(r.corr);
+    var sign = corr < 0 ? '-' : (corr > 0 ? '+' : '');
+    hint.textContent = r.name + ' 기준으로 보정해요. 경도 ' + r.lon.toFixed(2) + '° · 시각 보정 ' + sign + Math.abs(corr) + '분';
+  }
+
   function rebuildDays(keep) {
     var y = +$('#fYear').value, m = +$('#fMonth').value;
     var dSel = $('#fDay'), hint = $('#dateHint');
@@ -141,7 +172,8 @@
       day: +$('#fDay').value,
       hour: state.timeUnknown ? null : +$('#fHour').value,
       minute: state.timeUnknown ? null : +$('#fMinute').value,
-      region: $('#fRegion').value
+      region: $('#fRegion').value.trim(),
+      regionNone: $('#fRegionNone').checked
     };
     var btn = $('#goBtn');
     btn.disabled = true; btn.textContent = '사주를 읽는 중…';

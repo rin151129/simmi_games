@@ -24,6 +24,7 @@
       <div class="lp-title">나의 사주 이야기</div>
       <div class="lp-sub">정미년, 한 해의 기운을 내 사주에 비추어<br>폰으로 읽는 모바일 매거진</div>
       <div class="lp-badges"><span class="lp-badge">45장 카드</span><span class="lp-badge">12개월 상세</span><span class="lp-badge">약 3분</span></div>
+      <div class="lp-note">이 웹앱은 핵심 흐름을 빠르게 체험하는 무료 테스트판이에요. 정식 46장 리포트는 사주 전체 조합을 1:1로 더 깊게 풀어 드립니다.</div>
     </div>
 
     <div class="privacy">
@@ -74,8 +75,12 @@
       </div>
 
       <div class="f-row">
-        <div class="f-lab"><span>출생 지역</span><small>진태양시 보정에 써요</small></div>
-        <select class="f-select" id="fRegion" aria-label="출생 지역"></select>
+        <div class="f-lab"><span>태어난 지역</span>
+          <label class="chk"><input type="checkbox" id="fRegionNone"><span>보정 안 함</span></label>
+        </div>
+        <input class="f-input" id="fRegion" type="text" list="regionList" maxlength="20" placeholder="예: 서울, 창원, 진주, 부산, 제주" autocomplete="off">
+        <datalist id="regionList"></datalist>
+        <div class="f-hint" id="regionHint">도시 이름을 적으면 그곳 기준으로 태어난 시각을 보정해요.</div>
       </div>
 
       <div class="form-err" id="formErr" role="alert" hidden></div>
