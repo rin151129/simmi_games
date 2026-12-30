@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F2">
+<meta name="description" content="2027 정미년, 나의 사주 이야기. 생년월일시를 넣으면 기기 안에서만 만세력을 계산해 2027년 맞춤 사주 매거진을 보여 줘요. 서버 전송 0건.">
+<meta property="og:title" content="2027, 나의 사주 이야기">
+<meta property="og:description" content="클릭 한 번으로 보는 2027년 맞춤 사주 모바일 매거진. 입력한 생년월일시는 기기 밖으로 나가지 않아요.">
+<title>2027, 나의 사주 이야기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== 입력 화면 ===================== -->
+  <section id="landing" aria-label="사주 정보 입력">
+    <div class="lp-hero">
+      <div class="lp-top">SAJU STORY · 2027</div>
+      <div class="lp-orn"><div class="lp-ring"></div><div class="lp-year">2027</div></div>
+      <div class="lp-title">나의 사주 이야기</div>
+      <div class="lp-sub">정미년, 한 해의 기운을 내 사주에 비추어<br>폰으로 읽는 모바일 매거진</div>
+      <div class="lp-badges"><span class="lp-badge">44장 카드</span><span class="lp-badge">12개월 상세</span><span class="lp-badge">약 3분</span></div>
+    </div>
+
+    <div class="privacy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+      <div><b>입력하신 생년월일시는 어디에도 전송·저장되지 않고, 지금 보고 계신 기기 안에서만 계산됩니다.</b></div>
+    </div>
+
+    <form id="sajuForm" class="form-card" novalidate autocomplete="off">
+      <div class="f-row">
+        <div class="f-lab"><span>이름 또는 닉네임</span><small>비워 두면 “당신”으로 불러요</small></div>
+        <input class="f-input" id="fName" type="text" maxlength="12" placeholder="예: 홍길동" inputmode="text">
+      </div>
+
+      <div class="f-row">
+        <div class="f-lab"><span>성별</span><small>대운이 흐르는 방향을 정해요</small></div>
+        <div class="seg" id="segGender" role="group" aria-label="성별">
+          <button type="button" data-val="female" class="on">여성</button>
+          <button type="button" data-val="male">남성</button>
+        </div>
+      </div>
+
+      <div class="f-row">
+        <div class="f-lab"><span>달력 구분</span><small>생일을 적은 달력 그대로</small></div>
+        <div class="seg" id="segCal" role="group" aria-label="달력 구분">
+          <button type="button" data-val="solar" class="on">양력</button>
+          <button type="button" data-val="lunar">음력 평달</button>
+          <button type="button" data-val="lunar_leap">음력 윤달</button>
+        </div>
+      </div>
+
+      <div class="f-row">
+        <div class="f-lab"><span>생년월일</span><small id="dateHint">1940년 ~ 2015년</small></div>
+        <div class="date-row">
+          <select class="f-select" id="fYear" aria-label="출생 연도"></select>
+          <select class="f-select" id="fMonth" aria-label="출생 월"></select>
+          <select class="f-select" id="fDay" aria-label="출생 일"></select>
+        </div>
+      </div>
+
+      <div class="f-row">
+        <div class="f-lab"><span>태어난 시간</span>
+          <label class="chk"><input type="checkbox" id="fTimeUnknown"><span>시간 모름</span></label>
+        </div>
+        <div class="time-row" id="timeRow">
+          <select class="f-select" id="fHour" aria-label="태어난 시"></select>
+          <select class="f-select" id="fMinute" aria-label="태어난 분"></select>
+        </div>
+      </div>
+
+      <div class="f-row">
+        <div class="f-lab"><span>출생 지역</span><small>진태양시 보정에 써요</small></div>
+        <select class="f-select" id="fRegion" aria-label="출생 지역"></select>
+      </div>
+
+      <div class="form-err" id="formErr" role="alert" hidden></div>
+      <div class="form-note">모든 계산은 이 브라우저 안에서만 실행돼요. 이름·생일을 서버로 보내지 않고, 외부 API도 부르지 않아요.</div>
+    </form>
+
+    <div class="landing-submit"><button type="button" id="goBtn" class="btn primary">나의 2027 사주 보기</button></div>
+    <div class="landing-foot">만세력 엔진 lunar-javascript v1.8.3 · MIT 라이선스 · <a href="vendor/LICENSE-lunar-javascript.txt" target="_blank" rel="noopener">라이선스 원문</a><br>서버 전송 0건 · 외부 API 호출 0건 · 저장 0건</div>
+  </section>
+
+  <!-- ===================== 리포트 화면 ===================== -->
+  <section id="reader" aria-label="2027 사주 이야기">
+    <header class="topbar">
+      <div class="progress"><i id="progressBar"></i></div>
+      <div class="topbar-in">
+        <button type="button" class="tb-btn" id="tocBtn" aria-label="목차 열기">목차</button>
+        <div class="top-title" id="topTitle">2027 나의 사주 이야기</div>
+        <button type="button" class="tb-btn" id="homeBtn">처음으로</button>
+      </div>
+    </header>
+    <main id="stage" aria-live="polite"></main>
+    <nav class="pager" aria-label="카드 넘기기">
+      <button type="button" id="prevBtn">‹ 이전</button>
+      <div class="dots" id="dots"></div>
+      <span class="page-num" id="pageNum">1 / 44</span>
+      <button type="button" id="nextBtn">다음 ›</button>
+    </nav>
+  </section>
+
+  <!-- 목차 시트 -->
+  <div id="tocSheet" aria-hidden="true">
+    <div class="toc-back" id="tocBack"></div>
+    <div class="toc-panel" role="dialog" aria-label="목차">
+      <div class="toc-head"><b>목차</b><button type="button" id="tocClose">닫기</button></div>
+      <div id="tocList"></div>
+    </div>
+  </div>
+
+  <!-- 요약 카드 이미지 모달 -->
+  <div id="imgModal" aria-hidden="true">
+    <div class="im-back" id="imBack"></div>
+    <div class="im-panel" role="dialog" aria-label="요약 카드 이미지">
+      <h3>요약 카드가 완성됐어요</h3>
+      <p>아래 버튼으로 내려받거나, 사진을 길게 눌러 저장하세요.</p>
+      <img id="imPreview" alt="2027 요약 카드">
+      <div class="im-btns">
+        <a id="imDownload" download="2027-saju-summary.png">이미지 내려받기</a>
+        <button type="button" id="imClose">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+</div>
+
+<script src="vendor/lunar.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/content-data.js"></script>
+<script src="js/content.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
