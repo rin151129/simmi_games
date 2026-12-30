@@ -123,7 +123,7 @@
     '동업 · 수입': '함께 움직이며 수입의 문이 열려요', '책임 · 경쟁': '책임과 경쟁이 함께 커져요', '회복 · 추진': '막힌 물이 흘러 미뤄 둔 일이 풀려요',
     '재능 · 확장': '재능이 넓게 펼쳐져요', '수입의 씨앗': '작은 시도가 수입의 씨앗이 돼요', '평판 · 조율': '사람과 조건을 조율하기 좋아요',
     '정리 · 공부': '공부와 정리로 힘을 모아요', '동료 · 거래': '동료와 거래로 판로가 열려요', '판로 · 홍보': '알리고 넓히기 좋아요',
-    '수입 · 정산': '수입을 정산하고 지키기 좋아요', '계약 · 평판': '계약과 평판이 함께 올라가요', '문서 · 재정비': '문서와 자리를 다시 정비해요',
+    '수입 · 정산': '수입을 정산하고 지키기 좋아요', '계약 · 평판': '약속과 평판, 사람 사이 조율이 중요해요', '문서 · 재정비': '문서와 자리를 다시 정비해요',
     '승부 · 추진': '밀어붙이는 힘이 세요', '설득 · 표현': '말과 표현으로 풀어내요', '계약 · 성과': '계약과 성과로 값을 매겨요',
     '압박 · 과열': '불기운이 겹쳐 감정과 지출이 과열돼요', '전환 · 결단': '생활의 바닥이 흔들려 큰 결정은 미뤄요', '배움 · 표현': '배운 것을 꺼내 보이기 좋아요',
     '자격 · 수입': '자격과 문서가 수입으로 이어져요', '공부 · 책임': '공부로 책임을 감당해요', '새 출발 · 귀인': '귀한 사람과 첫걸음에 좋아요',
@@ -948,6 +948,10 @@
 
   function pickExpandMonth(months) {
     var h2 = months.filter(function (m) { return m.idx >= 7; });
+    var cand = h2.filter(function (m) {
+      return m.score >= 70 && (m.godSet['재물'] || m.godSet['관살'] || m.sanhe.some(function (s) { return s.kind === '삼합' && s.pts > 0; }));
+    }).sort(function (x, y) { return y.score - x.score; })[0];
+    if (cand) return cand.idx;
     var good = h2.filter(function (m) { return m.godSet['관살'] || m.godSet['재물'] || m.sanhe.length; }).sort(function (x, y) { return y.score - x.score; })[0];
     if (good && good.score >= 60) return good.idx;
     return h2.slice().sort(function (x, y) { return y.score - x.score; })[0].idx;
