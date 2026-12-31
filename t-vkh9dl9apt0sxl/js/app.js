@@ -1,6 +1,6 @@
 /* =====================================================================
    2027 사주 이야기 · 앱 로직
-   입력 폼 · 카드 넘기기 · 목차 · 요약 카드 이미지(Canvas) · 베타 피드백 복사
+   입력 폼 · 카드 넘기기 · 목차 · 요약 카드 이미지(Canvas) · 베타 피드백 복사 · 전체 PDF 저장
    ===================================================================== */
 (function () {
   'use strict';
@@ -11,12 +11,15 @@
   var state = {
     gender: 'female', calendar: 'solar', timeUnknown: false,
     report: null, data: null, idx: 0, scroll: {}, cur: false,
-    fb: { rating: 0, easy: '', price: '' }
+    fb: { rating: 0, easy: '', price: '' },
+    pdfBusy: false, pdfUrl: null, pdfFile: null
   };
 
   var landing = $('#landing'), reader = $('#reader'), stage = $('#stage');
   var tocSheet = $('#tocSheet'), imgModal = $('#imgModal');
+  var pdfOverlay = $('#pdfOverlay'), pdfModal = $('#pdfModal');
   var toastEl = $('#toast'), toastTimer = null;
+  var PDF_FILENAME = '2027-나의사주이야기.pdf';
 
   // ---------------- 폼 초기화 ----------------
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -83,6 +86,10 @@
     $('#homeBtn').addEventListener('click', goHome);
     $('#imBack').addEventListener('click', closeImgModal);
     $('#imClose').addEventListener('click', closeImgModal);
+    $('#pdfTopBtn').addEventListener('click', startPdfExport);
+    $('#pmBack').addEventListener('click', closePdfModal);
+    $('#pmClose').addEventListener('click', closePdfModal);
+    $('#pmShare').addEventListener('click', sharePdf);
 
     stage.addEventListener('click', onStageClick);
 
@@ -103,7 +110,7 @@
 
     document.addEventListener('keydown', function (e) {
       if (!state.report || !reader.classList.contains('on')) return;
-      if (imgModal.classList.contains('on') || tocSheet.classList.contains('on')) return;
+      if (imgModal.classList.contains('on') || tocSheet.classList.contains('on') || pdfModal.classList.contains('on') || state.pdfBusy) return;
       if (e.key === 'ArrowRight') go(state.idx + 1, 'next');
       if (e.key === 'ArrowLeft') go(state.idx - 1, 'prev');
     });
@@ -257,7 +264,9 @@
   function openToc() { tocSheet.classList.add('on'); tocSheet.setAttribute('aria-hidden', 'false'); }
   function closeToc() { tocSheet.classList.remove('on'); tocSheet.setAttribute('aria-hidden', 'true'); }
   function goHome() {
-    closeToc(); closeImgModal();
+    closeToc(); closeImgModal(); closePdfModal();
+    revokePdfUrl();
+    clearPdfStage();
     reader.classList.remove('on');
     landing.style.display = '';
     state.report = null; state.cur = false; state.idx = 0; state.scroll = {};
@@ -271,6 +280,8 @@
     var t = e.target;
     var home = t.closest('[data-action="home"]');
     if (home) { goHome(); return; }
+    var pdfBtn = t.closest('[data-pdf-btn]');
+    if (pdfBtn) { startPdfExport(); return; }
     var saveBtn = t.closest('#saveCardBtn');
     if (saveBtn) { openSummaryImage(); return; }
     var fbOpt = t.closest('.fb-opt');
@@ -334,6 +345,109 @@
     toastEl.textContent = msg; toastEl.classList.add('on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+  }
+
+  // ---------------- 45장 전체 PDF 저장 (100% 브라우저 안) ----------------
+  function setPdfButtonsDisabled(busy) {
+    var btns = $$('#pdfTopBtn, .pdf-cta');
+    btns.forEach(function (b) { b.disabled = busy; });
+  }
+
+  function updatePdfProgress(done, total) {
+    var st = $('#pdfStatus'), bar = $('#pdfBar');
+    var shown = Math.min(done + 1, total);
+    if (st) st.textContent = 'PDF 만드는 중... ' + shown + ' / ' + total + '장';
+    if (bar) bar.style.width = (total ? (done / total * 100) : 0).toFixed(1) + '%';
+  }
+
+  function openPdfOverlay(total) {
+    updatePdfProgress(0, total);
+    pdfOverlay.classList.add('on'); pdfOverlay.setAttribute('aria-hidden', 'false');
+  }
+  function closePdfOverlay() {
+    pdfOverlay.classList.remove('on'); pdfOverlay.setAttribute('aria-hidden', 'true');
+  }
+  function clearPdfStage() {
+    var st = document.getElementById('pdfStage');
+    if (st) st.innerHTML = '';
+  }
+  function closePdfModal() {
+    pdfModal.classList.remove('on'); pdfModal.setAttribute('aria-hidden', 'true');
+  }
+
+  function startPdfExport() {
+    if (state.pdfBusy || !state.report) return;
+    if (!window.SajuPdf || !window.html2canvas || !(window.jspdf && window.jspdf.jsPDF)) {
+      showToast('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+      return;
+    }
+    state.pdfBusy = true;
+    setPdfButtonsDisabled(true);
+    openPdfOverlay(state.report.cards.length);
+    var report = state.report;
+    SajuPdf.build(report, { onProgress: updatePdfProgress }).then(function (res) {
+      state.pdfBusy = false;
+      setPdfButtonsDisabled(false);
+      clearPdfStage();
+      closePdfOverlay();
+      finishPdfExport(res);
+    }).catch(function (err) {
+      state.pdfBusy = false;
+      setPdfButtonsDisabled(false);
+      clearPdfStage();
+      closePdfOverlay();
+      showToast('PDF를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (window.console && console.warn) console.warn('PDF export failed:', err);
+    });
+  }
+
+  function revokePdfUrl() {
+    if (state.pdfUrl) {
+      try { URL.revokeObjectURL(state.pdfUrl); } catch (e) {}
+    }
+    state.pdfUrl = null; state.pdfFile = null;
+  }
+
+  function triggerDownload(url, name) {
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    a.style.position = 'fixed'; a.style.left = '-1000px'; a.style.opacity = '0';
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+  }
+
+  function finishPdfExport(res) {
+    revokePdfUrl();
+    var name = res.filename || PDF_FILENAME;
+    var url = URL.createObjectURL(res.blob);
+    state.pdfUrl = url;
+    var mb = res.blob.size / 1048576;
+    var sizeTxt = mb >= 1 ? mb.toFixed(1) + 'MB' : Math.round(res.blob.size / 1024) + 'KB';
+    var sec = (res.elapsedMs / 1000).toFixed(res.elapsedMs >= 10000 ? 0 : 1);
+    $('#pmInfo').textContent = res.pages + '장 · ' + sizeTxt + ' · ' + sec + '초 · ' + name;
+    var a = $('#pmDownload');
+    a.href = url; a.setAttribute('download', name);
+    // 공유 시트(파일 저장)를 지원하는 기기(아이폰·안드로이드 크롬)면 공유 버튼도 보여 준다
+    var shareBtn = $('#pmShare');
+    state.pdfFile = null;
+    try { state.pdfFile = new File([res.blob], name, { type: 'application/pdf' }); } catch (e) { state.pdfFile = null; }
+    var canShare = false;
+    if (state.pdfFile && navigator.share && navigator.canShare) {
+      try { canShare = navigator.canShare({ files: [state.pdfFile] }); } catch (e) { canShare = false; }
+    }
+    shareBtn.hidden = !canShare;
+    pdfModal.classList.add('on'); pdfModal.setAttribute('aria-hidden', 'false');
+    triggerDownload(url, name);
+  }
+
+  function sharePdf() {
+    if (!state.pdfFile || !navigator.share) return;
+    navigator.share({
+      files: [state.pdfFile],
+      title: '2027, 나의 사주 이야기',
+      text: '2027 정미년 맞춤 사주 이야기 · 45장'
+    }).catch(function () {});
   }
 
   // ---------------- 요약 카드 이미지 (Canvas) ----------------

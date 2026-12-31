@@ -12,6 +12,7 @@
 - 서버 전송 0건 · DB 0건 · 외부 API 0건 · 브라우저 저장(localStorage/cookie) 0건.
 - 입력 화면에 “입력하신 생년월일시는 어디에도 전송·저장되지 않고, 지금 보고 계신 기기 안에서만 계산됩니다.” 안내를 표시합니다.
 - 베타 피드백도 서버로 보내지 않고, 한 줄 텍스트를 복사해 카카오톡으로 직접 보내는 방식입니다.
+- **전체 PDF 저장도 100% 브라우저 안에서 생성**: html2canvas로 카드를 캔버스에 그리고 jsPDF로 묶어 blob 파일로 내려받습니다. PDF 내용이 서버로 전송되지 않고 어디에도 저장되지 않습니다.
 - 코드에 개인 정보를 기본값·예시로 넣지 않았습니다. 예시 자리표시자는 중립 값(`예: 홍길동`, 기본 날짜 `1990-05-15`)입니다.
 
 ## 파일 구성
@@ -23,9 +24,13 @@ t-vkh9dl9apt0sxl/
   js/engine.js             만세력 계산 엔진 (원국·오행·십신·12운성·신살·합충형해·대운·세운·월운 지수)
   js/content-data.js       일간 10종·십신 5그룹·오행 5종 콘텐츠 사전
   js/content.js            동적 리포트 생성기 (45장 카드)
-  js/app.js                입력 폼·카드 넘기기·목차·요약 카드 Canvas 이미지·피드백 복사
+  js/app.js                입력 폼·카드 넘기기·목차·요약 카드 Canvas 이미지·피드백 복사·PDF 저장 UI
+  js/pdf.js                45장 전체 PDF 생성 (9:16 · 390×693pt · html2canvas + jsPDF)
   vendor/lunar.js          lunar-javascript v1.8.3 (MIT, 6tail) — 로컬 번들
   vendor/LICENSE-lunar-javascript.txt
+  vendor/html2canvas.min.js  html2canvas v1.4.1 (MIT) — 로컬 번들
+  vendor/jspdf.umd.min.js    jsPDF v2.5.1 (MIT) — 로컬 번들
+  vendor/LICENSE-html2canvas.txt · vendor/LICENSE-jspdf.txt
 ```
 
 폰트만 Google Fonts(`Noto Serif KR`, `Noto Sans KR`, `Cinzel`, `Cormorant Garamond`)를 쓰고, 시스템 한글 폰트 폴백을 둡니다. 계산 엔진과 앱 코드는 모두 저장소 안에서 로드되어 CDN 장애와 무관하게 동작합니다.
@@ -51,8 +56,18 @@ t-vkh9dl9apt0sxl/
 8. 2027년 1~12월 에너지 막대그래프 (1장)
 9. 1~12월 상세 — 한 달에 2장, 총 24장 (① 전체 흐름·에너지 점수·재물·조심할 점 / ② 연애·인간관계·직장·사업·이직·건강·실천 미션)
 10. 분기별 로드맵 · 부족한 오행 기반 작은 습관 (2장)
-11. 저장용 한 장 요약 카드 + “요약 카드 이미지로 저장” 버튼 (Canvas로 PNG 생성, 서버 없음)
+11. 저장용 한 장 요약 카드 + “요약 카드 이미지로 저장” 버튼 (Canvas로 PNG 생성, 서버 없음) + “📄 전체 PDF 저장 · 45장” 버튼
 12. 마지막 인사 + 베타 피드백 영역 (별점·읽기 편함·가격 인식·한 줄 소감 → 복사 버튼, 서버 전송 없음) (2장)
+
+## 45장 전체 PDF 저장
+
+- **버튼 위치**: 리더 상단 바(`📄 전체 PDF 저장`), 한 장 요약 카드(43/45)의 `📄 전체 PDF 저장 · 45장`, 마지막 피드백 카드(45/45)의 `📄 전체 PDF 저장 · 45장`. 기존 `요약 카드 이미지로 저장`·`후기 복사하기` 버튼은 그대로 있습니다.
+- **동작**: 버튼을 누르면 진행 오버레이(`PDF 만드는 중... 12 / 45장` + 진행 막대)가 뜨고, 버튼은 생성 중 비활성화되어 중복 클릭을 막습니다. 완료되면 `2027-나의사주이야기.pdf`가 자동으로 내려받아지고 완료 모달(페이지 수·용량·소요 시간·다시 내려받기·공유해서 저장하기)이 뜹니다.
+- **형식**: 카드 1장 = 9:16 페이지 1장, 총 45쪽 (페이지 390×693pt ≈ 108×192mm). 각 페이지는 780×1386px(2배) JPEG(품질 0.88)로 담겨 약 5.5~5.8MB, 데스크톱 CPU 크롬 기준 약 6초에 생성됩니다.
+- **긴 카드 처리**: 카드가 9:16 한 장보다 길면 레이아웃 폭을 390→480px까지 넓혀(데스크톱 최대 폭과 동일) 보고, 비율을 유지한 채 페이지에 맞춰 축소합니다. 그래도 넘치면 추가로 축소하고, 넘침이 남으면 결과에 경고를 기록합니다(샘플 45장 경고 0건).
+- **인쇄용 지면**: PDF에는 화면 전용 버튼(처음으로·복사·이미지 저장·PDF 저장)과 한 줄 소감 입력칸을 빼고 담습니다.
+- **기기 호환**: 일반 브라우저는 blob 링크로 바로 다운로드. iOS Safari처럼 자동 다운로드가 막히는 경우를 대비해 완료 모달의 `PDF 내려받기` 링크와, 지원 기기(아이폰·안드로이드 크롬)에서는 `공유해서 저장하기`(Web Share API 파일 공유) 버튼을 함께 제공합니다.
+- **검증**: `python3 tests/pdf_export_test.py local|live` — 모바일 390×844에서 샘플 입력 후 버튼을 실제 클릭해 내려받은 PDF의 쪽수·크기·시간·콘솔 에러를 확인합니다. `tests/pdf_inspect.py`로 페이지별 빈 페이지·크기 검사 및 대표 페이지·전체 몽타주 이미지를 만듭니다.
 
 원본표 카드를 제외한 모든 카드는 한자 0자·괄호 0자, 사주 내부 용어(월간·월지·일간·십신·반합·세운·대운 등) 없이 쉬운 말로 풀어 쓴 자연스러운 상담체이며, 모든 문장이 입력된 사주(일간·오행 비율·십신 비율·12운성·대운·세운 합충형해·월건 십신·절입 월운)에 따라 달라집니다. 표지·입력 화면·마지막 인사 카드에는 이 웹앱이 무료 테스트판이고 정식 46장 리포트는 1:1 맞춤 풀이라는 짧은 안내를 넣었습니다.
 
@@ -68,6 +83,9 @@ t-vkh9dl9apt0sxl/
 - `python3 tests/interaction_test.py` → 시간 모름·윤달 검증·요약 카드 이미지(1080×1350)·피드백 복사·목차 이동
 - `python3 tests/content_qa.py` → 47개 입력 × 45장 카드 텍스트 품질 검사 (미정의 값·한자·괄호·빈 문장 0 · 내부 용어 0)
 - `python3 tests/region_test.py` → 지역 자유 입력·경도 보정 테스트 (`창원`/`창원시`/`경남 창원` → 창원 128.68° · -25분, `진주` → 128.08° · -28분, `부산 해운대` → 129.16° · -23분, 미매칭·빈칸 → 서울 기준 안내, `보정 안 함`, 입력 화면 자동완성·안내 문구)
+- `python3 tests/pdf_export_test.py local` (또는 `live`) → `📄 전체 PDF 저장` 클릭 → 실제 `.pdf` 다운로드: 45쪽 · 390×693pt · 약 5.5MB · 소요 시간 · 콘솔 에러 0 · 요약/피드백 카드 버튼 재실행
+- `python3 tests/pdf_export_extra.py` → 긴 이름(12자)·남성·시간 모름 샘플 / 데스크톱 1280×900 뷰포트 PDF 저장
+- `python3 tests/pdf_inspect.py <pdf> <outdir>` → 쪽수·크기·빈 페이지 검사 + 대표 페이지 PNG + 45장 몽타주
 
 ### 월운 지수 안내
 
@@ -76,5 +94,6 @@ t-vkh9dl9apt0sxl/
 ## 라이선스
 
 - 만세력 변환: [lunar-javascript](https://github.com/6tail/lunar-javascript) v1.8.3 — MIT License, Copyright (c) 2018 6tail (`vendor/LICENSE-lunar-javascript.txt`). 원본 파일(`vendor/lunar.js`)을 수정하지 않고 로컬 번들로 포함했습니다.
+- PDF 생성: [html2canvas](https://html2canvas.hertzen.com/) v1.4.1 — MIT License, Copyright (c) 2012 Niklas von Hertzen (`vendor/html2canvas.min.js`, `vendor/LICENSE-html2canvas.txt`). [jsPDF](https://github.com/parallax/jsPDF) v2.5.1 — MIT License, Copyright (c) 2010-2021 James Hall, yWorks GmbH (`vendor/jspdf.umd.min.js`, `vendor/LICENSE-jspdf.txt`). 두 파일 모두 수정 없이 로컬 번들로 포함해 CDN 장애와 무관하게 동작합니다.
 - 십신·12운성·지장간·오행·신살·합충형해·대운·세운·월운 지수 및 콘텐츠·디자인: 이 프로젝트 자체 구현.
 - 폰트: Noto Serif KR / Noto Sans KR / Cinzel / Cormorant Garamond — 각각 SIL Open Font License, Google Fonts로 로드.

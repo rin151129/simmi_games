@@ -778,7 +778,8 @@
       '<div class="sum-row"><span class="sum-lab">귀인과 인연</span><span class="sum-val">' + sum.luck + '</span></div>' +
       '<div class="sum-row"><span class="sum-lab">한 줄 처방</span><span class="sum-val">' + sum.rx + '</span></div></div>' +
       '<div class="sum-quote"><span>올해의 문장</span>' + annualLeadHtml + '</div></div>' +
-      '<div class="save-row"><button type="button" id="saveCardBtn" class="btn primary">요약 카드 이미지로 저장</button></div>' +
+      '<div class="save-row"><button type="button" id="saveCardBtn" class="btn primary">요약 카드 이미지로 저장</button>' +
+      '<button type="button" class="btn pdf-cta" data-pdf-btn>📄 전체 PDF 저장 · 45장</button></div>' +
       close('저장해 두고, 마음이 흔들리는 날마다 한 번씩 꺼내 보세요.'));
 
     // ---------- 11. 마지막 인사 & 피드백 ----------
@@ -1154,8 +1155,9 @@
       '<div class="fb-block" data-fb="price"><div class="fb-q">이런 리포트라면 얼마면 살 것 같나요?</div><div class="fb-opts wrap">' +
       ['무료여도 좋아요', '1,000원', '3,000원', '5,000원', '10,000원 이상'].map(function (t) { return '<button type="button" class="fb-opt" data-val="' + t + '">' + t + '</button>'; }).join('') +
       '</div></div>' +
-      '<div class="fb-block"><div class="fb-q">한 줄 소감 — 비워 두어도 괜찮아요</div><textarea id="fbText" class="fb-text" rows="2" maxlength="160" placeholder="예: 월별 운세가 재밌어요"></textarea></div>' +
-      '<div class="save-row"><button type="button" id="fbCopyBtn" class="btn primary">후기 복사하기</button></div>' +
+      '<div class="fb-block fb-free"><div class="fb-q">한 줄 소감 — 비워 두어도 괜찮아요</div><textarea id="fbText" class="fb-text" rows="2" maxlength="160" placeholder="예: 월별 운세가 재밌어요"></textarea></div>' +
+      '<div class="save-row"><button type="button" id="fbCopyBtn" class="btn primary">후기 복사하기</button>' +
+      '<button type="button" class="btn pdf-cta" data-pdf-btn>📄 전체 PDF 저장 · 45장</button></div>' +
       '<div class="fb-hint" id="fbHint">복사한 뒤 카카오톡 대화창에 붙여넣어 보내 주세요. 서버 전송은 없어요.</div>' +
       '<div class="end-actions"><button type="button" class="btn ghost" data-action="home">처음으로 · 다른 사람 사주 보기</button></div>' +
       '<div class="disc">2027 정미년 사주 이야기 · 베타 테스트용 · 참고용 안내이며 의료·법률·투자 자문을 대신하지 않아요.</div>';

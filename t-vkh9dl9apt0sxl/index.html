@@ -99,6 +99,7 @@
       <div class="topbar-in">
         <button type="button" class="tb-btn" id="tocBtn" aria-label="목차 열기">목차</button>
         <div class="top-title" id="topTitle">2027 나의 사주 이야기</div>
+        <button type="button" class="tb-btn tb-pdf" id="pdfTopBtn" aria-label="45장 전체 PDF로 저장">📄 전체 PDF 저장</button>
         <button type="button" class="tb-btn" id="homeBtn">처음으로</button>
       </div>
     </header>
@@ -134,6 +135,34 @@
     </div>
   </div>
 
+  <!-- PDF 생성 진행 오버레이 -->
+  <div id="pdfOverlay" aria-hidden="true">
+    <div class="pdf-panel" role="status" aria-live="polite">
+      <div class="pdf-doc" aria-hidden="true">📄</div>
+      <div class="pdf-status" id="pdfStatus">PDF 만드는 중... 0 / 45장</div>
+      <div class="pdf-bar"><i id="pdfBar"></i></div>
+      <p class="pdf-hint">45장을 이 기기 안에서 한 장씩 그리고 있어요. 화면을 닫지 말고 잠시만 기다려 주세요.</p>
+    </div>
+  </div>
+
+  <!-- PDF 완료 모달 -->
+  <div id="pdfModal" aria-hidden="true">
+    <div class="pm-back" id="pmBack"></div>
+    <div class="pm-panel" role="dialog" aria-label="PDF 저장">
+      <h3>PDF가 완성됐어요</h3>
+      <p id="pmInfo">45장 · 2027-나의사주이야기.pdf</p>
+      <p class="pm-note">내려받기가 바로 시작되지 않으면 아래 버튼을 눌러 주세요. 파일은 이 기기 안에서만 만들어졌어요.</p>
+      <div class="pm-btns">
+        <a id="pmDownload" class="btn primary" download="2027-나의사주이야기.pdf">PDF 내려받기</a>
+        <button type="button" id="pmShare" class="btn ghost" hidden>공유해서 저장하기</button>
+        <button type="button" id="pmClose" class="btn ghost">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF 캡처용 오프스크린 페이지 (진행 오버레이 뒤에 숨김) -->
+  <div id="pdfStage" aria-hidden="true"></div>
+
   <div id="toast" role="status"></div>
 </div>
 
@@ -141,6 +170,9 @@
 <script src="js/engine.js"></script>
 <script src="js/content-data.js"></script>
 <script src="js/content.js"></script>
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

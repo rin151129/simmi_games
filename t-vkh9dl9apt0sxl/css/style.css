@@ -462,7 +462,7 @@ button { font-family: inherit; cursor: pointer; }
 .sum-val b.care { color: var(--burgundy); font-weight: 600; }
 .sum-quote { margin-top: 12px; text-align: center; font-family: var(--serif); font-weight: 700; font-size: 17px; line-height: 1.55; color: var(--ink); letter-spacing: -0.02em; }
 .sum-quote span { display: block; font-family: var(--sans); font-size: 10px; font-weight: 500; color: var(--muted); letter-spacing: 0.14em; margin-bottom: 5px; }
-.save-row { margin-top: 16px; }
+.save-row { margin-top: 16px; display: flex; flex-direction: column; gap: 9px; }
 
 /* 마지막 인사 (다크) */
 .card.closing { background: radial-gradient(300px 280px at 50% 22%, rgba(200, 176, 138, .14), transparent 72%), #23201E; color: #F4EFE5; }
@@ -521,3 +521,64 @@ button { font-family: inherit; cursor: pointer; }
   .paras p, .m-story, .m-block p, .m2-sec p { font-size: 15.5px; }
   .pcol .kr { font-size: 19px; }
 }
+
+/* ============================ 전체 PDF 저장 ============================ */
+.topbar .tb-btn.tb-pdf {
+  color: var(--burgundy); font-weight: 600; font-size: 11.5px; letter-spacing: -0.01em;
+  background: #FAEDEA; border: 1px solid rgba(140, 59, 62, .26); padding: 6px 8px; border-radius: 999px;
+}
+.topbar .tb-btn.tb-pdf:active { background: #F3DFDA; }
+.topbar .tb-btn.tb-pdf[disabled] { opacity: .5; }
+
+.btn.pdf-cta {
+  display: block; width: 100%; height: 52px; border-radius: 13px; background: var(--ink); color: #FAF7F2;
+  font-family: var(--serif); font-weight: 700; font-size: 16.5px; letter-spacing: -0.01em;
+  box-shadow: 0 8px 20px rgba(35, 32, 30, .18);
+}
+.btn.pdf-cta:active { transform: translateY(1px); }
+.btn.pdf-cta[disabled] { opacity: .6; }
+
+/* 진행 오버레이 */
+#pdfOverlay {
+  position: absolute; inset: 0; z-index: 75; display: none; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(250, 247, 242, .97);
+}
+#pdfOverlay.on { display: flex; }
+#pdfOverlay .pdf-panel {
+  width: 100%; max-width: 320px; text-align: center; background: #FFFDF9; border: 1px solid var(--line);
+  border-radius: 18px; padding: 26px 22px 22px; box-shadow: 0 14px 40px rgba(35, 32, 30, .14);
+}
+#pdfOverlay .pdf-doc { font-size: 30px; line-height: 1.2; }
+#pdfOverlay .pdf-status { font-family: var(--serif); font-weight: 700; font-size: 17px; color: var(--ink); margin-top: 10px; letter-spacing: -0.01em; }
+#pdfOverlay .pdf-bar { height: 6px; background: var(--line2); border-radius: 4px; overflow: hidden; margin: 14px 4px 0; }
+#pdfOverlay .pdf-bar i { display: block; height: 100%; width: 0; background: var(--burgundy); transition: width .18s ease; }
+#pdfOverlay .pdf-hint { margin-top: 12px; font-size: 12px; line-height: 1.6; color: var(--muted); letter-spacing: -0.01em; }
+
+/* 완료 모달 */
+#pdfModal { position: absolute; inset: 0; z-index: 85; display: none; }
+#pdfModal.on { display: block; }
+#pdfModal .pm-back { position: absolute; inset: 0; background: rgba(35, 32, 30, .58); }
+#pdfModal .pm-panel {
+  position: absolute; left: 16px; right: 16px; top: 50%; transform: translateY(-50%); background: var(--paper);
+  border-radius: 16px; padding: 22px 18px 18px; text-align: center; box-shadow: 0 14px 40px rgba(35, 32, 30, .22);
+}
+#pdfModal h3 { font-family: var(--serif); font-size: 19px; font-weight: 700; color: var(--ink); }
+#pdfModal #pmInfo { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.55; word-break: break-all; }
+#pdfModal .pm-note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; letter-spacing: -0.01em; }
+#pdfModal .pm-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+#pdfModal .pm-btns a, #pdfModal .pm-btns button {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 50px; border-radius: 12px;
+  font-size: 15px; text-decoration: none;
+}
+#pdfModal .pm-btns a.btn.primary { font-family: var(--serif); font-weight: 700; font-size: 16.5px; }
+
+/* PDF 캡처용 페이지 (진행 오버레이 뒤에 숨겨 두고 한 장씩 그림) */
+#pdfStage { position: absolute; left: 0; top: 0; z-index: 69; pointer-events: none; }
+#pdfStage .pdf-page { position: relative; width: 390px; height: 693px; overflow: hidden; background: var(--paper); }
+#pdfStage .pdf-page > .card {
+  position: absolute; inset: auto; left: 0; top: 0; width: 390px; height: 693px; min-height: 0;
+  overflow: visible; transform-origin: top left; -webkit-overflow-scrolling: auto;
+}
+/* PDF에서는 화면 전용 버튼·입력칸을 뺀다 (인쇄용 지면) */
+.pdf-card .end-actions, .pdf-card .save-row, .pdf-card .fb-hint, .pdf-card .fb-free { display: none !important; }
+
