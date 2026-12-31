@@ -1,9 +1,10 @@
-# 2027, 나의 사주 이야기 (saju-2027)
+# 2027, 나의 사주 이야기 (비밀 주소 배포)
 
 지인·테스터에게 링크 하나만 보내면, 각자 생년월일시를 직접 넣고 **본인만의 2027 정미년 사주 매거진(45장 카드)**을 받아 볼 수 있는 모바일 웹앱입니다.
 
-- 배포 주소: `https://rin151129.github.io/simmi_games/saju-2027/`
-- 배포 위치: `rin151129/simmi_games` 저장소의 `saju-2027/` 폴더 (GitHub Pages)
+- 배포 주소: `https://rin151129.github.io/simmi_games/t-vkh9dl9apt0sxl/` (추측 불가능한 랜덤 경로 · 기존 `saju-2027/` 주소는 제거됨)
+- 배포 위치: `rin151129/simmi_games` 저장소의 `t-vkh9dl9apt0sxl/` 폴더 (GitHub Pages)
+- 검색 차단: `index.html` `<head>`에 `<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">` 포함
 
 ## 개인정보·보안
 
@@ -16,7 +17,7 @@
 ## 파일 구성
 
 ```
-saju-2027/
+t-vkh9dl9apt0sxl/
   index.html               입력 화면 + 카드 리더 + 목차/이미지 모달
   css/style.css            v4 매거진 디자인 (아이보리·차콜·버건디·세이지·웜골드)
   js/engine.js             만세력 계산 엔진 (원국·오행·십신·12운성·신살·합충형해·대운·세운·월운 지수)

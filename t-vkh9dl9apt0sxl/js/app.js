@@ -430,7 +430,7 @@
     // 하단
     x.strokeStyle = '#C8B08A'; x.lineWidth = 1; x.beginPath(); x.moveTo(W / 2 - 22, H - 196); x.lineTo(W / 2 + 22, H - 196); x.stroke();
     centerText(sum.name + ' 님의 2027 사주 이야기', H - 148, '600 27px ' + SERIF, '#23201E', 0);
-    centerText('rin151129.github.io/simmi_games/saju-2027', H - 108, '400 20px ' + SANS, '#877D70', 2);
+    centerText('rin151129.github.io/simmi_games/t-vkh9dl9apt0sxl', H - 108, '400 20px ' + SANS, '#877D70', 2);
     return c;
   }
 
