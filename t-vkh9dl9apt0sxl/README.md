@@ -87,6 +87,12 @@ t-vkh9dl9apt0sxl/
 - `python3 tests/pdf_export_extra.py` → 긴 이름(12자)·남성·시간 모름 샘플 / 데스크톱 1280×900 뷰포트 PDF 저장
 - `python3 tests/pdf_inspect.py <pdf> <outdir>` → 쪽수·크기·빈 페이지 검사 + 대표 페이지 PNG + 45장 몽타주
 
+### 2027-01-01 수정 — “시간 모름” 체크박스 화면 튕김
+
+- **원인**: `시간 모름`·`보정 안 함` 체크박스가 `position:absolute; opacity:0; width:1px; height:1px`로 숨겨져 있었는데, 이를 감싼 `label.chk`에 `position:relative`가 없어 가장 가까운 위치 기준 조상이 화면 맨 위의 `#app`이 됐습니다. iOS Safari·인앱 웹뷰에서 라벨을 누르면 브라우저가 포커스를 받은 input을 “화면 맨 위”에 있는 것으로 보고 스크롤 컨테이너(`#landing`)를 맨 위로 끌어올려, 입력하던 폼 화면이 사라지고 첫 화면(히어로)으로 튕겨 보였습니다.
+- **수정**: 체크박스를 숨기지 않고 `appearance:none`으로 제자리에 보이게 스타일링(19×19, 터치 영역 확대 `padding 6px`, `touch-action: manipulation`), `label.chk`에 `position:relative` 추가. 폼 상태 동기화(`pageshow` 포함)와 리포트 표시 중 오류 시 입력 화면 복귀 안전장치도 추가.
+- **검증**: `tests/_bugrepro/`의 토글 반복·양력/음력 시간 모름 45장 순회·PDF 저장 라이브 검증 스크립트.
+
 ### 월운 지수 안내
 
 에너지 점수는 월간·월지 십신, 12운성, 원국·대운·세운의 합충형해, 천을귀인, 丁壬 합을 바탕으로 계산해 40~93 범위로 선형 환산한 **편집 눈금**이며 길흉 단정이 아닙니다. 리포트 마지막 안내에도 같은 취지를 적었습니다.

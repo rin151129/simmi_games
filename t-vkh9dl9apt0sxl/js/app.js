@@ -46,11 +46,14 @@
     rInp.value = '서울';
     updateRegionHint();
     rInp.addEventListener('input', updateRegionHint);
-    $('#fRegionNone').addEventListener('change', function (e) {
-      rInp.disabled = e.target.checked;
-      rInp.parentNode.classList.toggle('region-off', e.target.checked);
+    var regionNoneEl = $('#fRegionNone');
+    var syncRegionNone = function () {
+      rInp.disabled = !!regionNoneEl.checked;
+      rInp.parentNode.classList.toggle('region-off', !!regionNoneEl.checked);
       updateRegionHint();
-    });
+    };
+    regionNoneEl.addEventListener('change', syncRegionNone);
+    syncRegionNone();
 
     rebuildDays('15');
 
@@ -69,11 +72,21 @@
     });
     ySel.addEventListener('change', function () { rebuildDays(dSel.value); });
     mSel.addEventListener('change', function () { rebuildDays(dSel.value); });
-    $('#fTimeUnknown').addEventListener('change', function (e) {
-      state.timeUnknown = e.target.checked;
-      $('#timeRow').classList.toggle('off', state.timeUnknown);
+    var timeUnknownEl = $('#fTimeUnknown');
+    var syncTimeUnknown = function () {
+      state.timeUnknown = !!timeUnknownEl.checked;
+      var row = $('#timeRow');
+      if (row) row.classList.toggle('off', state.timeUnknown);
       hSel.disabled = state.timeUnknown; miSel.disabled = state.timeUnknown;
-    });
+      if (!state.timeUnknown) {
+        if (!hSel.value) hSel.value = '12';
+        if (!miSel.value) miSel.value = '0';
+      }
+    };
+    timeUnknownEl.addEventListener('change', syncTimeUnknown);
+    syncTimeUnknown();
+    // 뒤로가기(bfcache)로 돌아왔을 때 브라우저가 체크 표시만 되살리는 경우까지 상태를 맞춘다
+    window.addEventListener('pageshow', function () { syncTimeUnknown(); syncRegionNone(); });
     $('#goBtn').addEventListener('click', onGo);
     $('#sajuForm').addEventListener('submit', function (e) { e.preventDefault(); onGo(); });
 
@@ -168,6 +181,8 @@
 
   // ---------------- 계산 · 리포트 ----------------
   function onGo() {
+    var btn = $('#goBtn');
+    if (btn.disabled) return;
     var errEl = $('#formErr');
     errEl.hidden = true; errEl.textContent = '';
     var inp = {
@@ -182,9 +197,9 @@
       region: $('#fRegion').value.trim(),
       regionNone: $('#fRegionNone').checked
     };
-    var btn = $('#goBtn');
     btn.disabled = true; btn.textContent = '사주를 읽는 중…';
     setTimeout(function () {
+      var shownReader = false;
       try {
         var data = SajuEngine.compute(inp);
         var rep = SajuContent.buildReport(data);
@@ -192,13 +207,21 @@
         state.fb = { rating: 0, easy: '', price: '' };
         landing.style.display = 'none';
         reader.classList.add('on');
+        shownReader = true;
         buildDots(); buildToc();
         go(0, 'none');
         window.scrollTo(0, 0);
       } catch (err) {
+        // 리포트 화면을 연 뒤에 문제가 생겼다면 빈 화면이 남지 않도록 입력 화면으로 되돌린다
+        if (shownReader) {
+          reader.classList.remove('on');
+          landing.style.display = '';
+          stage.innerHTML = '';
+          state.report = null; state.cur = false; state.idx = 0;
+        }
         errEl.textContent = (err && err.message) ? err.message : '입력을 확인해 주세요.';
         errEl.hidden = false;
-        errEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        try { errEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e2) {}
       } finally {
         btn.disabled = false; btn.textContent = '나의 2027 사주 보기';
       }
